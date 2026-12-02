@@ -17,8 +17,9 @@ import { googleAccessToken } from './google-credentials';
 import { randomUUID } from 'node:crypto';
 import { INVITE_TOKEN, inviteEmail, speakerKitEmail } from './app/speaker-invite/invite-email';
 import { calendarEvent, conferenceCalendarEvent, icsFile } from './app/shared/calendar';
+import { withRenderedMarkdown } from './app/shared/markdown';
 import { cfpStateAt } from './app/shared/cfp-deadline';
-import type { Session, SpeakerInvite } from './app/shared/data.service';
+import type { Session, Settings, SpeakerInvite } from './app/shared/data.service';
 import {
   presents,
   SESSION_KEY,
@@ -74,6 +75,22 @@ interface SitemapEntry {
   updated?: number;
 }
 
+/**
+ * Whether an admin has announced the schedule (settings/showSchedule, set on the admin Overview).
+ * Not announced if the setting can't be read.
+ */
+async function scheduleAnnounced(): Promise<boolean> {
+  try {
+    const settings = await readJson<Settings | null>(
+      publicDatabase(`devfest${environment.year}/settings`),
+    );
+    return settings?.showSchedule === true;
+  } catch (error) {
+    console.error('Error reading settings:', error);
+    return false;
+  }
+}
+
 async function sitemapEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = ['', 'gallery', 'past', 'conduct', 'refunds'].map((path) => ({
     path,
@@ -94,9 +111,10 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   const latest = (items: SitemapEntry[]) =>
     Math.max(0, ...items.map((item) => item.updated ?? 0)) || undefined;
 
-  const [allSessions, speakers] = await Promise.all([
+  const [allSessions, speakers, showSchedule] = await Promise.all([
     fetchPublic('schedule'),
     fetchPublic('speakers'),
+    scheduleAnnounced(),
   ]);
   const schedule = allSessions.filter(([, session]) => session.published);
   // Speaker pages show their sessions and session pages show their speakers, so each page changes
@@ -105,21 +123,23 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   const sessionsOf = (speakerKey: string) =>
     schedule.filter(([, session]) => Object.values(session.speakers ?? {}).includes(speakerKey));
 
-  if (environment.showSchedule) {
-    const sessions = schedule
-      .filter(([, session]) => session.title)
-      .map(([key, session]) => ({
-        path: `schedule/${key}/${slugify(session.title)}`,
-        updated:
-          Math.max(
-            session.updatedAt ?? 0,
-            ...Object.values<string>(session.speakers ?? {}).map(
-              (speakerKey) => speakerUpdated.get(speakerKey) ?? 0,
-            ),
-          ) || undefined,
-      }));
-    entries.push({ path: 'schedule', updated: latest(sessions) }, ...sessions);
+  // Session pages are linked from speaker pages, so they're listed even before the schedule is public.
+  const sessions = schedule
+    .filter(([, session]) => session.title)
+    .map(([key, session]) => ({
+      path: `schedule/${key}/${slugify(session.title)}`,
+      updated:
+        Math.max(
+          session.updatedAt ?? 0,
+          ...Object.values<string>(session.speakers ?? {}).map(
+            (speakerKey) => speakerUpdated.get(speakerKey) ?? 0,
+          ),
+        ) || undefined,
+    }));
+  if (showSchedule) {
+    entries.push({ path: 'schedule', updated: latest(sessions) });
   }
+  entries.push(...sessions);
   const speakerPages = speakers
     .filter(([, speaker]) => speaker.name && speaker.published)
     .map(([key, speaker]) => ({
@@ -272,7 +292,7 @@ app.get('/calendar/:file', async (req, res) => {
       .map(([$key, session]) => ({ ...session, $key }))
       .filter((session) => session.published);
     const session = schedule.find((item) => item.$key === key);
-    const event = session && calendarEvent(session, schedule);
+    const event = session && calendarEvent(session, schedule, await scheduleAnnounced());
     if (!event) {
       res.status(404).end();
       return;
@@ -583,6 +603,14 @@ app.post('/api/admin/burndown/update', async (req, res) => {
 /** Invites are sent one at a time by admins, so a small shared limit stops runaway sends. */
 const inviteLimit = { windowMs: 60_000, max: 10, recent: [] as number[] };
 
+/** Organizers copied on every email to a speaker, so they see what speakers were sent. */
+const SPEAKER_EMAIL_CC = ['cledwyn@gmail.com', 'stephen.fluin@gmail.com'];
+
+/** The CC list for an email to `to`, leaving out the speaker if they're an organizer too. */
+function speakerEmailCc(to: string) {
+  return SPEAKER_EMAIL_CC.filter((cc) => cc.toLowerCase() !== to.trim().toLowerCase());
+}
+
 /**
  * Emails a speaker the edit link for an invite the admin already created at
  * speakerInvites/<token>. Like the burndown update, the caller's ID token is passed through to
@@ -629,6 +657,7 @@ app.post('/api/admin/speaker-invites/:token/email', async (req, res) => {
 
     await createMailer().send({
       to: invite.email,
+      cc: speakerEmailCc(invite.email),
       replyTo: environment.contactEmail,
       ...inviteEmail(invite.name, token),
     });
@@ -700,6 +729,7 @@ app.post('/api/admin/speaker-invites/:token/kit', async (req, res) => {
       .filter(Boolean);
     await createMailer().send({
       to: invite.email,
+      cc: speakerEmailCc(invite.email),
       replyTo: environment.contactEmail,
       ...speakerKitEmail(speaker.name, titles, speaker.promoCode),
     });
@@ -830,7 +860,8 @@ const speakerSessionLimit = rateLimiter(30, 60_000, 'saves');
  * photo upload, holding the invite token is the permission, and the server writes with its own
  * service account: the database rules can't tell who presents a session (its speakers are stored
  * under push IDs), so they leave the schedule to admins. Only the title, description and
- * updatedAt are ever written, so the time, room and the rest stay with the organizers.
+ * updatedAt (plus the description rendered to HTML) are ever written, so the time, room and the
+ * rest stay with the organizers.
  */
 app.post(
   '/api/speaker-edit/:token/sessions/:session',
@@ -870,7 +901,10 @@ app.post(
       await readJson(
         db(`${base}/schedule/${sessionKey}`, {
           method: 'PATCH',
-          body: JSON.stringify({ ...result.update, updatedAt: { '.sv': 'timestamp' } }),
+          body: JSON.stringify({
+            ...(await withRenderedMarkdown(result.update)),
+            updatedAt: { '.sv': 'timestamp' },
+          }),
         }),
       );
       res.json({ saved: true });

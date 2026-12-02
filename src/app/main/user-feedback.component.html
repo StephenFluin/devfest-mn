@@ -29,7 +29,25 @@
     />
   </div>
 } @else if (environment.showFeedback) {
-  <button (click)="auth.login()" mat-raised-button color="primary">
-    Login to provide feedback
+  <button
+    (click)="auth.login()"
+    (pointerenter)="auth.preload()"
+    (focus)="auth.preload()"
+    (touchstart)="auth.preload()"
+    [disabled]="auth.signInStep() === 'loading'"
+    mat-raised-button
+    color="primary"
+  >
+    @switch (auth.signInStep()) {
+      @case ('loading') {
+        Loading…
+      }
+      @case ('confirm') {
+        Continue with Google
+      }
+      @default {
+        Login to provide feedback
+      }
+    }
   </button>
 }

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { DataService, Session } from '../shared/data.service';
+import { DataService, Session, spansSchedule } from '../shared/data.service';
 
 import { AuthService } from '../realtime-data/auth.service';
 import { AgendaService } from '../shared/agenda.service';
@@ -68,12 +68,19 @@ export class ScheduleComponent {
   data = computed(() => (this.showAgenda() ? this.populatedAgenda() : this.allSessions()));
 
   /**
-   * For admins: every unpublished session, including speakers' sessions that have no time or room yet
-   * and so aren't in the grid.
+   * For admins: every session the public schedule doesn't show. That's unpublished ones, and
+   * published ones the grid has nowhere to put because they have no time or no room yet.
    */
-  unpublished = computed(() =>
-    this.authService.isAdmin() ? this.ds.schedule().filter((session) => !session.published) : [],
+  offSchedule = computed(() =>
+    this.authService.isAdmin()
+      ? this.ds.schedule().filter((session) => !session.published || !this.placed(session))
+      : [],
   );
+
+  /** Whether the grid has a cell for the session: a time, and a room unless it spans every column. */
+  placed(session: Session) {
+    return !!session.startTime && (spansSchedule(session) || !!session.room);
+  }
 
   speakerNames(session: Session) {
     return Object.values(session.speakers ?? {})
@@ -99,8 +106,10 @@ export class ScheduleComponent {
   constructor() {
     // The conference with its scheduled sessions as sub-events.
     effect(() => {
-      const events = scheduledSessionEvents(this.ds.publishedSchedule(), (key) =>
-        this.ds.speaker(key),
+      const events = scheduledSessionEvents(
+        this.ds.publishedSchedule(),
+        (key) => this.ds.speaker(key),
+        this.ds.showSchedule(),
       );
       this.meta.setStructuredData({
         '@context': 'https://schema.org',
@@ -124,7 +133,7 @@ export class ScheduleComponent {
       if (!session.blocks) {
         session.blocks = 1;
       }
-      if (session.track !== 'all' && session.track !== 'Keynote') {
+      if (!spansSchedule(session)) {
         data[time][session.room] = session;
       } else {
         data[time]['all'] = session;

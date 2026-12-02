@@ -42,6 +42,15 @@ export const AdminRoutes: Routes = [
             canMatch: [isAdmin],
             children: [
               {
+                path: 'sessions',
+                loadComponent: () =>
+                  import('./session-planning.component').then((m) => m.SessionPlanningComponent),
+              },
+              {
+                path: 'edit-log',
+                loadComponent: () => import('./edit-log.component').then((m) => m.EditLogComponent),
+              },
+              {
                 path: 'speakers/:id/edit',
                 canDeactivate: [confirmLeavingUnsaved],
                 loadComponent: () =>
@@ -66,6 +75,12 @@ export const AdminRoutes: Routes = [
               {
                 path: 'rooms',
                 loadComponent: () => import('./rooms.component').then((m) => m.RoomsComponent),
+              },
+              {
+                path: 'sponsors',
+                canDeactivate: [confirmLeavingUnsaved],
+                loadComponent: () =>
+                  import('./sponsors-admin.component').then((m) => m.SponsorsAdminComponent),
               },
               {
                 path: 'session-report',

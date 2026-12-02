@@ -25,10 +25,10 @@ export const environment = {
     appId: '1:126057052732:web:dce9551e4bb4ae60c1e139',
   },
   showRegister: true,
-  showSchedule: false,
   showSponsor: true,
   showFeedback: false,
-  showVolunteer: false, //'https://signup.com/go/wWAHYET',
+  /** Volunteer sign-up link, shown on the home page FAQ and the CFP page; false until sign-ups open. */
+  showVolunteer: 'https://signup.com/go/KNszSDn' as string | false,
   surveyLink: 'https://forms.gle/73k2ZXYqiGpRabkv6',
   eventbriteEventId: '1996529152440',
   /**
@@ -58,38 +58,6 @@ export const environment = {
     {
       name: 'Schulze 127',
       directions: 'Room 127, down the hallway from the Auditorium. Follow the DevFestMN signs.',
-    },
-  ],
-  sponsors: [
-    {
-      type: 'Premiere',
-      list: [
-        {
-          name: 'Google',
-          logo: '/a/images/sponsors/google.svg',
-          url: 'https://cloud.google.com/',
-        },
-        {
-          name: 'Livefront',
-          logo: '/a/images/sponsors/livefront.svg',
-          url: 'https://www.livefront.com/',
-        },
-      ],
-    },
-    {
-      type: 'Community',
-      list: [
-        {
-          name: 'SomeConf',
-          logo: '/a/images/sponsors/someconf.webp',
-          url: 'https://someconf.com/?apply_somecoupon=devfest2026',
-        },
-        {
-          name: 'ImpactPharm',
-          logo: '/a/images/sponsors/impactpharm.webp',
-          url: 'http://impactpharm.app/',
-        },
-      ],
     },
   ],
 };

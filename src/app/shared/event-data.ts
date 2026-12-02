@@ -113,7 +113,20 @@ export function personRef(speaker: Speaker) {
 }
 
 /**
- * One session, or null when it has no start time yet (search engines require one). `schedule` is
+ * A session's abstract, or, for one without (breaks, lunch, a talk still awaiting its abstract), a
+ * sentence built from what we do know, since search engines flag events that have no description.
+ */
+function sessionDescription(session: Session, performers: { name: string }[]) {
+  const summary = session.description ? summarize(session.description, 500) : '';
+  if (summary) return summary;
+  const by = performers.length ? ` by ${performers.map((p) => p.name).join(', ')}` : '';
+  const room = session.room ? ` in ${session.room}` : '';
+  return `${session.title}${by}${room}, part of DevFestMN ${environment.year} at ${environment.venueName} in Minneapolis.`;
+}
+
+/**
+ * One session, or null when it has no start time yet or the schedule isn't announced (`showSchedule`,
+ * the admins' setting; search engines require a start time). `schedule` is
  * every public session, which decides when this one ends. `speakers` looks up a speaker by key; only
  * published speakers are public. On its own page a session names the conference as its superEvent;
  * in the schedule it's already nested in the conference's subEvent list.
@@ -122,9 +135,9 @@ export function sessionEvent(
   session: Session,
   schedule: Session[],
   speakers: (key: string) => Speaker | undefined,
-  { standalone = false } = {},
+  { showSchedule, standalone = false }: { showSchedule: boolean; standalone?: boolean },
 ) {
-  if (!session.title || !session.startTime) return null;
+  if (!showSchedule || !session.title || !session.startTime) return null;
   const end = sessionEnd(session, schedule);
   const performers = Object.values<string>(session.speakers ?? {})
     .map(speakers)
@@ -135,7 +148,7 @@ export function sessionEvent(
     '@id': `${sessionUrl(session)}#event`,
     name: session.title,
     url: sessionUrl(session),
-    ...(session.description && { description: summarize(session.description, 500) }),
+    description: sessionDescription(session, performers),
     image: [`${environment.siteUrl}${environment.socialImage}`],
     startDate: withOffset(session.startTime),
     ...(end && { endDate: inEventZone(end) }),
@@ -152,13 +165,21 @@ export function sessionEvent(
   };
 }
 
-/** Sessions with a start time, in schedule order. */
+/** Sessions with a start time, in schedule order; none until the schedule is announced. */
 export function scheduledSessionEvents(
   sessions: Session[],
   speakers: (key: string) => Speaker | undefined,
+  showSchedule: boolean,
 ) {
-  return [...sessions]
-    .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-    .map((session) => sessionEvent(session, sessions, speakers))
-    .filter(Boolean);
+  // With its zone, so an older zoneless time sorts the same on the server (UTC) as in a browser.
+  const start = (session: Session) => new Date(withOffset(session.startTime)).getTime();
+  return (
+    sessions
+      // Dropped before sorting: a missing time compares as equal to every other, which would
+      // leave the sessions either side of it unsorted.
+      .filter((session) => session.startTime)
+      .sort((a, b) => start(a) - start(b))
+      .map((session) => sessionEvent(session, sessions, speakers, { showSchedule }))
+      .filter(Boolean)
+  );
 }

@@ -3,8 +3,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { set } from 'firebase/database';
-import { DataService, Session } from '../shared/data.service';
+import { DataService, Session, spansSchedule } from '../shared/data.service';
 import { objectResource } from '../realtime-data/firebase';
+import { EditHistoryComponent } from './edit-history.component';
 import { SpeakerSelectorComponent } from './speaker-selector.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatOptionModule } from '@angular/material/core';
@@ -15,23 +16,22 @@ import { MatSelectModule } from '@angular/material/select';
 import { TextFieldModule } from '@angular/cdk/text-field';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { KeyValuePipe } from '@angular/common';
+import { KeyValuePipe, Location } from '@angular/common';
 import { GetSpeakerPipe } from '../shared/get-speaker.pipe';
 import { environment } from '../../environments/environment';
 import { eventUtcOffset } from '../shared/event-data';
+import { TRACKS } from '../shared/tracks';
 import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
+import { SESSION_PLANNING_PATH } from './session-planning.component';
 
 @Component({
   templateUrl: './session-edit.component.html',
   styles: `
-    .new-room {
-      display: grid;
-      grid-template-columns: minmax(240px, 1fr) auto;
-      gap: 8px 16px;
-      align-items: start;
+    .room-choice {
+      margin: 8px 0 0;
     }
-    .new-room .actions {
-      padding-top: 8px;
+    .room-choice p {
+      margin-bottom: 8px;
     }
     .chips {
       margin-bottom: 16px;
@@ -51,6 +51,7 @@ import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/uns
     MatSelectModule,
     TextFieldModule,
     MatCheckboxModule,
+    EditHistoryComponent,
   ],
 })
 export class SessionEditComponent implements UnsavedChangesForm {
@@ -59,6 +60,13 @@ export class SessionEditComponent implements UnsavedChangesForm {
   router = inject(Router);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
+
+  /** Where Back, Cancel, save and delete go: session planning if opened from there, else the schedule. */
+  readonly back =
+    (inject(Location).getState() as { returnTo?: string } | null)?.returnTo ===
+    SESSION_PLANNING_PATH
+      ? { path: SESSION_PLANNING_PATH, label: 'Back to session planning' }
+      : { path: '/schedule', label: 'Back to schedule' };
 
   /** Kept at adminNotes/<session> rather than on the public session, so only admins can read it. */
   private adminNotes = objectResource<string>(
@@ -72,9 +80,12 @@ export class SessionEditComponent implements UnsavedChangesForm {
   private original = computed<Session | undefined>(() => {
     const params = this.params();
     if (params.get('id') === 'new') {
-      // Made from a slot in the schedule grid, so meant to be public; invited speakers' sessions
-      // start unpublished instead (DataService.inviteSpeaker).
-      return { startTime: params.get('time'), room: params.get('room'), published: true };
+      // Every new session starts unpublished, so it can be filled in before the public sees it.
+      return {
+        startTime: params.get('time') ?? undefined,
+        room: params.get('room') ?? undefined,
+        published: false,
+      };
     }
     const item = this.ds.schedule().find((item) => item.$key === params.get('id'));
     return item && { ...item, adminNotes: this.adminNotes() };
@@ -102,40 +113,56 @@ export class SessionEditComponent implements UnsavedChangesForm {
   /** Older sessions saved their length as text ("2"). */
   sameNumber = (a: unknown, b: unknown) => Number(a || 1) === Number(b || 1);
 
-  readonly tracks = ['all', 'Keynote', 'AI', 'Web', 'Android', 'Cloud', 'Design', 'IoT', 'General'];
+  /**
+   * Suggestions for a session's track, its topic: this year's four, plus the two that span every
+   * room. Each has a color on the schedule (styles.scss); another name works but shows in gray.
+   */
+  readonly tracks = TRACKS.map((track) => track.name);
 
   /**
-   * Rooms are picked from the list at /admin/rooms, never typed, so names always match. A session
-   * whose room isn't in that list keeps it as an extra option rather than losing it on save.
+   * A room in the list at /admin/rooms is a schedule column. A session that spans the schedule
+   * (Registration in the Foyer, say) can be in any place; others in an unlisted room get a column.
    */
   isKnownRoom(name: string) {
-    return this.ds.rooms().some((room) => room.name === name);
+    return this.ds.rooms().some((room) => room.name === name.trim());
   }
 
-  /** The dropdown's "New room…" option. */
-  readonly NEW_ROOM = '\u0000new-room';
-  /** The name being typed for a new room, or null when picking from the list. */
-  newRoom = signal<string | null>(null);
+  spans = spansSchedule;
+
+  /** The listed rooms and other places sessions use, matching what's typed. */
+  roomSuggestions(typed?: string | null) {
+    const names = [
+      ...this.ds.rooms().map((room) => room.name),
+      ...this.ds
+        .schedule()
+        .map((session) => session.room)
+        .filter(Boolean)
+        .sort(),
+    ];
+    const query = (typed ?? '').trim().toLowerCase();
+    return [...new Set(names)].filter((name) => name.toLowerCase().includes(query));
+  }
+
+  /** Tidies a typed room, and uses a listed room's exact name when it differs only in case. */
+  matchRoom(session: Session) {
+    const typed = session.room?.trim();
+    const listed = this.roomSuggestions().find(
+      (name) => name.toLowerCase() === typed?.toLowerCase(),
+    );
+    session.room = listed ?? (typed || undefined);
+  }
+
   creatingRoom = signal(false);
   roomError = signal('');
 
-  pickRoom(session: Session, value: string) {
-    if (value === this.NEW_ROOM) {
-      this.roomError.set('');
-      this.newRoom.set('');
-    } else {
-      session.room = value;
-    }
-  }
-
-  /** Adds the room to the event's rooms (or finds it, if it exists) and puts the session in it. */
-  async createRoom(session: Session) {
-    const name = this.newRoom()?.trim();
+  /** Adds the session's room to the event's rooms, making it a schedule column. */
+  async addToRooms(session: Session) {
+    const name = session.room?.trim();
     if (!name || this.creatingRoom()) return;
     this.creatingRoom.set(true);
+    this.roomError.set('');
     try {
       session.room = await this.ds.addRoom(name);
-      this.newRoom.set(null);
     } catch (error) {
       console.error('Error adding room', error);
       this.roomError.set(`Couldn't add the room: ${error.message ?? error}`);
@@ -165,7 +192,7 @@ export class SessionEditComponent implements UnsavedChangesForm {
     const saved = this.ds.save('schedule', { ...publicSession, adminNotes: null });
     const key = session.$key ?? saved.key;
     set(this.ds.ref(`adminNotes/${key}`), adminNotes || null);
-    this.router.navigate(['/', 'schedule']);
+    this.router.navigateByUrl(this.back.path);
   }
 
   delete(session) {
@@ -173,7 +200,7 @@ export class SessionEditComponent implements UnsavedChangesForm {
     this.finished = true;
     this.ds.delete('schedule', session);
     set(this.ds.ref(`adminNotes/${session.$key}`), null);
-    this.router.navigate(['/', 'schedule']);
+    this.router.navigateByUrl(this.back.path);
   }
 
   deleteSpeakerFromSession(session: Session, speakerKey: string) {

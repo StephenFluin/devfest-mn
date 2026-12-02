@@ -2,9 +2,8 @@ import { Component, computed, effect, inject, resource, signal } from '@angular/
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { get } from 'firebase/database';
-import { DataService, SpeakerInvite } from '../shared/data.service';
+import { DataService, Session, SpeakerInvite } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
-import { SpeakerContainerComponent } from './speaker-container.component';
 import { OurMeta } from '../our-meta.service';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
@@ -20,7 +19,6 @@ type SpeakerSort = 'name' | 'sessions' | 'published' | 'updatedAt';
 
   imports: [
     FormsModule,
-    SpeakerContainerComponent,
     SpeakerManagementComponent,
     SpeakerEditLinkComponent,
     RouterLink,
@@ -35,6 +33,7 @@ export class SpeakersComponent {
   speakers = this.ds.speakers;
   publishedCount = computed(() => this.speakers().filter((speaker) => speaker.published).length);
   slugify = slugify;
+  environment = environment;
   inviteLink = inviteLink;
   view = signal<'tiles' | 'table'>('tiles');
   publication = signal<'all' | 'published' | 'unpublished'>('all');
@@ -108,6 +107,31 @@ export class SpeakersComponent {
       return comparison * direction || (a.speaker.name ?? '').localeCompare(b.speaker.name ?? '');
     });
   });
+
+  /**
+   * Each speaker's sessions, for the talk titles on their tile. Admins also see unpublished and
+   * placeholder sessions, marked on the tile, so they can spot what still needs filling in.
+   */
+  talks = computed(() => {
+    const talks = new Map<string, Session[]>();
+    const sessions = this.auth.isAdmin() ? this.ds.schedule() : this.ds.publishedSchedule();
+    for (const session of sessions) {
+      if (!session.title && !this.auth.isAdmin()) continue;
+      for (const key of Object.values(session.speakers ?? {})) {
+        talks.set(key, [...(talks.get(key) ?? []), session]);
+      }
+    }
+    return talks;
+  });
+
+  initials = (name = '') =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
 
   sortBy(column: SpeakerSort) {
     if (this.sortColumn() === column) {
@@ -207,7 +231,7 @@ export class SpeakersComponent {
       this.inviteEmail.set('');
       this.showInvite.set(false);
       try {
-        await sendInviteEmail(await this.auth.auth?.currentUser?.getIdToken(), token);
+        await sendInviteEmail(await this.auth.idToken(), token);
         this.sent.set({ name, link: inviteLink(token) });
       } catch (err) {
         this.sent.set({ name, link: inviteLink(token), error: err.message });
