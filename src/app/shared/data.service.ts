@@ -9,6 +9,7 @@ import {
   set,
   get,
   equalTo,
+  runTransaction,
   serverTimestamp,
 } from 'firebase/database';
 import { environment } from '../../environments/environment';
@@ -427,6 +428,27 @@ export class DataService {
       createdAt: serverTimestamp(),
     });
     return token;
+  }
+
+  async updateSpeakerInviteEmail(invite: SpeakerInvite, email: string) {
+    const result = await runTransaction(
+      this.ref(`speakerInvites/${invite.$key}`),
+      (current: SpeakerInvite | null) => {
+        // An uncached invite starts as null. Let Firebase check it against the server.
+        if (!current) return null;
+        if (
+          current.speaker !== invite.speaker ||
+          (current.email !== invite.email && current.email !== email)
+        ) {
+          return undefined;
+        }
+        return { ...current, email };
+      },
+      { applyLocally: false },
+    );
+    if (!result.committed || !result.snapshot.exists()) {
+      throw new Error('This invite has changed. Reload the page and try again.');
+    }
   }
 
   /** An unpublished session with just a default title and the speaker on it. */
