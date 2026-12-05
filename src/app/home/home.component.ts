@@ -10,6 +10,7 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 import { OurMeta } from '../our-meta.service';
 import { cfpCountdown, cfpState } from '../shared/cfp-deadline';
 import { dayOf } from '../shared/day-of';
+import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { VenueComponent } from './venue.component';
 import { DataService } from '../shared/data.service';
 import { equalTo, orderByChild, query } from 'firebase/database';
@@ -83,6 +84,7 @@ export class HomeComponent {
   cfpCountdown = cfpCountdown();
   cfp = cfpState();
   dayOf = dayOf();
+  ticketsOnSale = ticketsOnSale();
   slugify = slugify;
   ds = inject(DataService);
 

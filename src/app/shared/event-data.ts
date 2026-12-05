@@ -131,15 +131,30 @@ const venue = {
   },
 };
 
-/** A conference ticket is what gets you into any session, so sessions offer the same ticket. */
-const tickets = environment.showRegister && {
-  offers: {
-    '@type': 'Offer',
-    url: `https://www.eventbrite.com/e/${environment.eventbriteEventId}`,
-    priceCurrency: 'USD',
-    availability: 'https://schema.org/InStock',
-  },
-};
+/** The last moment tickets are sold: 11:59pm Minneapolis time on the event date. */
+export const ticketSalesEnd = new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`);
+
+/**
+ * Whether tickets are on sale at `now`: while `showRegister` is on, through the end of the event
+ * day. After that the buttons and the ticket widget go away by themselves, with no deploy needed.
+ */
+export function ticketsOnSaleAt(now = Date.now()) {
+  return !!environment.showRegister && now <= ticketSalesEnd.getTime();
+}
+
+/**
+ * A conference ticket is what gets you into any session, so sessions offer the same ticket. Worked
+ * out on each call, since a server keeps running after ticket sales end.
+ */
+const tickets = () =>
+  ticketsOnSaleAt() && {
+    offers: {
+      '@type': 'Offer',
+      url: `https://www.eventbrite.com/e/${environment.eventbriteEventId}`,
+      priceCurrency: 'USD',
+      availability: 'https://schema.org/InStock',
+    },
+  };
 
 const organizer = {
   '@type': 'Organization',
@@ -167,7 +182,7 @@ export function conferenceEvent(extra: object = {}) {
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: venue,
     organizer,
-    ...tickets,
+    ...tickets(),
     ...extra,
   };
 }
@@ -228,7 +243,7 @@ export function sessionEvent(
       : venue,
     ...(performers.length && { performer: performers }),
     organizer,
-    ...tickets,
+    ...tickets(),
     ...(standalone && { superEvent: conferenceEvent() }),
   };
 }

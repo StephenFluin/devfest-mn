@@ -72,7 +72,7 @@
 
     <p class="profile-when">
       {{ environment.eventDateDisplay }} at {{ environment.venueName }}, Minneapolis.
-      @if (environment.showRegister) {
+      @if (ticketsOnSale()) {
         <a class="button" routerLink="/tickets">Get tickets</a>
       }
     </p>

@@ -11,6 +11,8 @@ import {
   DEFAULT_TRAVEL_MINUTES,
   MAX_TRAVEL_MINUTES,
   sessionEvent,
+  ticketSalesEnd,
+  ticketsOnSaleAt,
   withOffset,
 } from './event-data';
 
@@ -18,6 +20,32 @@ describe('centralUtcOffset', () => {
   it("is Minneapolis's offset on that date, in winter and in summer time", () => {
     expect(centralUtcOffset('2026-12-05')).toBe('-06:00');
     expect(centralUtcOffset('2026-07-04')).toBe('-05:00');
+  });
+});
+
+describe('ticketsOnSaleAt', () => {
+  const showRegister = environment.showRegister;
+  afterEach(() => {
+    environment.showRegister = showRegister;
+  });
+
+  it('ends at 11:59:59pm Minneapolis time on the event date', () => {
+    expect(ticketSalesEnd.toISOString()).toBe(
+      new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`).toISOString(),
+    );
+  });
+
+  it('sells tickets through the end of the event day and not after', () => {
+    environment.showRegister = true;
+    const end = ticketSalesEnd.getTime();
+    expect(ticketsOnSaleAt(end - 86_400_000)).toBe(true);
+    expect(ticketsOnSaleAt(end)).toBe(true);
+    expect(ticketsOnSaleAt(end + 1000)).toBe(false);
+  });
+
+  it('never sells tickets while showRegister is off', () => {
+    environment.showRegister = false;
+    expect(ticketsOnSaleAt(ticketSalesEnd.getTime() - 86_400_000)).toBe(false);
   });
 });
 

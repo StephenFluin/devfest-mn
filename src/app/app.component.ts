@@ -23,6 +23,7 @@ import {
 } from './analytics.util';
 import { trackPageView } from './visit-tracker';
 import { cfpState } from './shared/cfp-deadline';
+import { ticketsOnSale } from './shared/tickets-on-sale';
 import { DataService } from './shared/data.service';
 import { AuthService } from './realtime-data/auth.service';
 import { PurchaseShareComponent } from './tickets/purchase-share.component';
@@ -35,6 +36,7 @@ import { PurchaseShareComponent } from './tickets/purchase-share.component';
 export class AppComponent {
   environment = environment;
   cfp = cfpState();
+  ticketsOnSale = ticketsOnSale();
   /** For the Speakers nav link, which appears once any speakers are published. */
   ds = inject(DataService);
   /** For the Admin nav link, shown only to signed-in admins. */

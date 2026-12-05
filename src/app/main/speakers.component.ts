@@ -7,6 +7,7 @@ import { AuthService } from '../realtime-data/auth.service';
 import { OurMeta } from '../our-meta.service';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
+import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { inviteLink, sendInviteEmail } from '../speaker-invite/invite-email';
 import { slugify } from '../shared/slug';
 import { SpeakerManagementComponent } from './speaker-management.component';
@@ -34,6 +35,7 @@ export class SpeakersComponent {
   publishedCount = computed(() => this.speakers().filter((speaker) => speaker.published).length);
   slugify = slugify;
   environment = environment;
+  ticketsOnSale = ticketsOnSale();
   inviteLink = inviteLink;
   view = signal<'tiles' | 'table'>('tiles');
   publication = signal<'all' | 'published' | 'unpublished'>('all');
