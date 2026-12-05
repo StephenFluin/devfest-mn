@@ -22,9 +22,16 @@ npm run lint && npm run format:check && npm test -- --watch=false && npm run bui
 ## Shipping
 
 - Every merge to `main` deploys automatically to https://devfest.mn. There's no staging site.
-- Work on a branch and open a pull request against `main`; Stephen Fluin reviews and merges.
-- Commit messages follow Conventional Commits with a scope, e.g. `feat(schedule): …`,
-  `fix(admin): …`, explaining what changed for the people using the site.
+- Every change reaches `main` through a pull request. Create a branch off an up-to-date `main`
+  (`git fetch` first, since a stale local `main` causes conflicts), commit there, push, and open the PR
+  with `gh pr create --base main`.
+- Assign each PR to the other active developer, who reviews and merges it. The active developers are
+  Stephen Fluin (`StephenFluin`) and Lloyd Lentz (`lloydlentz`): a PR from Lloyd goes to
+  `--assignee StephenFluin`, and one from Stephen goes to `--assignee lloydlentz`. The git user name
+  tells you which one you're working for.
+- Commit messages and PR titles follow Conventional Commits with a scope, e.g. `feat(schedule): …`,
+  `fix(admin): …`, explaining what changed for the people using the site. The PR description says what
+  changed, why, and how it was tested.
 - The site reads the live Firebase project, even from `npm start`. Leave Firebase deploys, rule changes
   and data edits to a person (see the README).
 
