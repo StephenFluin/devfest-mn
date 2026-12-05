@@ -114,6 +114,7 @@ export class ScheduleComponent {
         this.ds.publishedSchedule(),
         (key) => this.ds.speaker(key),
         this.ds.showSchedule(),
+        this.ds.travelMinutes(),
       );
       this.meta.setStructuredData({
         '@context': 'https://schema.org',

@@ -95,6 +95,9 @@
         ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
         "showSchedule": { ".validate": "newData.isBoolean()" },
         "showSponsor": { ".validate": "newData.isBoolean()" },
+        "travelMinutes": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
+        },
         "$other": { ".validate": false }
       },
       "schedule": {

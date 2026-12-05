@@ -18,7 +18,7 @@ import { AuthService } from '../realtime-data/auth.service';
 import { createSpeakerPromoCode } from '../speaker-invite/invite-email';
 import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
 import type { EditLogEntry, EditLogPath } from './edit-log';
-import { formatMinnesotaTime } from './event-data';
+import { formatMinnesotaTime, travelMinutes } from './event-data';
 import { withRenderedMarkdown } from './markdown';
 
 export interface Session {
@@ -122,6 +122,11 @@ export interface Settings {
   showSchedule?: boolean;
   /** Whether the site invites new sponsors (see DataService.showSponsor). On unless set to false. */
   showSponsor?: boolean;
+  /**
+   * Minutes between back-to-back talks for attendees to get to the next one (see sessionEnd).
+   * DEFAULT_TRAVEL_MINUTES while unset.
+   */
+  travelMinutes?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -184,8 +189,11 @@ export class DataService {
    */
   showSponsor = computed(() => this.settings().showSponsor !== false);
 
-  /** Changes a site-wide switch for everyone right away. Admins only; the database rules check. */
-  setSetting(key: keyof Settings, value: boolean) {
+  /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
+  travelMinutes = computed(() => travelMinutes(this.settings()));
+
+  /** Changes a site-wide setting for everyone right away. Admins only; the database rules check. */
+  setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
     return set(this.ref(`settings/${key}`), value);
   }
 
