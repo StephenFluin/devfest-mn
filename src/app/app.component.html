@@ -38,7 +38,7 @@
           >Speakers</a
         >
       }
-      @if (environment.showSponsor) {
+      @if (ds.showSponsor()) {
         <a [routerLink]="['/sponsors']" routerLinkActive="active" ariaCurrentWhenActive="page"
           >Sponsor</a
         >

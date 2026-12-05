@@ -1,12 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { AuthService } from '../realtime-data/auth.service';
 import { objectResource } from '../realtime-data/firebase';
 import { DataService } from '../shared/data.service';
 import { environment } from '../../environments/environment';
-import { UntypedJson } from '../shared/untyped-json';
+import { FeedbackByUser, RATINGS, summarizeFeedback } from '../shared/session-feedback';
 
 @Component({
   templateUrl: 'session-report.component.html',
+  imports: [DecimalPipe],
 })
 export class SessionReportComponent {
   auth = inject(AuthService);
@@ -14,107 +16,40 @@ export class SessionReportComponent {
 
   private ds = inject(DataService);
 
-  // Read through the SDK so the request carries the admin's credentials; feedback is admin-only.
-  private feedback = objectResource<UntypedJson>(() => this.ds.ref('feedback'), {
-    initialValue: {},
-  });
-  private schedule = objectResource<UntypedJson>(() => this.ds.ref('schedule'), {
-    initialValue: {},
-  });
-  private speakers = objectResource<UntypedJson>(() => this.ds.ref('speakers'), {
-    initialValue: {},
-  });
+  // Feedback is admin-only, so wait for an admin before asking.
+  private feedback = objectResource<FeedbackByUser>(
+    () => (this.auth.isAdmin() ? this.ds.ref('feedback') : undefined),
+    { initialValue: {} },
+  );
 
-  /** Sessions with speakers; the others (breaks, registration) aren't rated. */
-  rated = computed(() => this.sessions().filter((session) => session.speakers.length > 0));
-
-  sessions = computed(() => {
-    const data = {
-      feedback: this.feedback(),
-      schedule: this.schedule(),
-      speakers: this.speakers(),
-    };
-    const tenthsRound = (x) => Math.round(x * 10) / 10;
-    const feedback = data.feedback ?? {};
-    const collectedFeedback = {};
-    const sessions = data.schedule ?? {};
-    let result = [];
-
-    // Invert the array so we can do session lookups
-    for (const user of Object.keys(feedback)) {
-      for (const session of Object.keys(feedback[user])) {
-        if (!collectedFeedback[session]) {
-          collectedFeedback[session] = [];
-        }
-        collectedFeedback[session].push(feedback[user][session]);
-      }
-    }
-
-    // Generate Session Objects
-    for (const session of Object.keys(sessions)) {
-      const sessionData = {
-        name: sessions[session].title,
-        speakers: [],
-        ratingsCount: 0,
-        content: 0,
-        recommendation: 0,
-        speaker: 0,
-        totalScore: 0,
-      };
-
-      // Speakers
-      if (sessions[session].speakers) {
-        for (const lookupKey of Object.keys(sessions[session].speakers)) {
-          const speakerKey = sessions[session].speakers[lookupKey];
-          // Have to do this if check because some speaker lists look like arrays
-          // and firebase fills in missing numbers with nulls
-          // Have to do second check because we had some pointers that pointed at speakers that didn't exist
-          if (speakerKey && data.speakers[speakerKey]) {
-            sessionData.speakers.push(data.speakers[speakerKey].name);
-          }
-        }
-      }
-
-      // Ratings
-      if (collectedFeedback[session]) {
-        let count = 0;
-        let contentCount = 0,
-          recommendationCount = 0,
-          speakerCount = 0;
-        let content = 0,
-          recommendation = 0,
-          speaker = 0;
-
-        for (const feedbackItem of collectedFeedback[session]) {
-          count++;
-          if (feedbackItem.content !== undefined) {
-            content += feedbackItem.content;
-            contentCount++;
-          }
-          if (feedbackItem.recommendation !== undefined) {
-            recommendation += feedbackItem.recommendation;
-            recommendationCount++;
-          }
-          if (feedbackItem.speaker !== undefined) {
-            speaker += feedbackItem.speaker;
-            speakerCount++;
-          }
-        }
-
-        sessionData.content = tenthsRound(content / contentCount);
-        sessionData.recommendation = tenthsRound(recommendation / recommendationCount);
-        sessionData.speaker = tenthsRound(speaker / speakerCount);
-
-        sessionData.ratingsCount = count;
-        sessionData.totalScore =
-          sessionData.content + sessionData.recommendation + sessionData.speaker + count / 5;
-      }
-
-      result.push(sessionData);
-    }
-
-    result = result.sort((a, b) => (a.totalScore < b.totalScore ? 1 : -1));
-
-    return result;
+  /** Sessions with speakers (breaks and registration aren't rated), best rated first. */
+  rated = computed(() => {
+    const summaries = summarizeFeedback(this.feedback());
+    const speakerName = new Map(this.ds.speakers().map((speaker) => [speaker.$key, speaker.name]));
+    return this.ds
+      .schedule()
+      .map((session) => {
+        const summary = summaries.get(session.$key);
+        const averages = summary?.averages ?? {
+          speaker: null,
+          content: null,
+          recommendation: null,
+        };
+        const ratingsCount = summary?.reviews.length ?? 0;
+        return {
+          name: session.title,
+          // Some speaker lists have gaps, or point at speakers who were since deleted.
+          speakers: Object.values(session.speakers ?? {})
+            .map((key) => speakerName.get(key))
+            .filter((name) => !!name),
+          ratingsCount,
+          ...averages,
+          // A few extra reviews count for a little, so one 5-star review doesn't top the list.
+          totalScore:
+            RATINGS.reduce((sum, rating) => sum + (averages[rating] ?? 0), 0) + ratingsCount / 5,
+        };
+      })
+      .filter((session) => session.speakers.length > 0)
+      .sort((a, b) => b.totalScore - a.totalScore);
   });
 }

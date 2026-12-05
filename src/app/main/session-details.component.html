@@ -98,13 +98,13 @@
       }
 
       @if (auth.uid()) {
-        @if (environment.showFeedback) {
+        @if (reviewsOpen()) {
           <section class="panel feedback" aria-labelledby="feedback-heading">
             <h2 id="feedback-heading">Rate this session</h2>
             <app-user-feedback [session]="session"></app-user-feedback>
           </section>
         }
-      } @else if (scheduled() || environment.showFeedback) {
+      } @else if (scheduled() || reviewsOpen()) {
         <!-- Login keeps an agenda and enables feedback, so there's no reason to ask without either. -->
         <section class="panel feedback" aria-labelledby="login-heading">
           <h2 id="login-heading">Login for more</h2>

@@ -7,10 +7,28 @@ import { AuthService } from '../realtime-data/auth.service';
 import { MatButtonModule } from '@angular/material/button';
 import { StarBarComponent } from './star-bar.component';
 import { environment } from '../../environments/environment';
+import { reviewsOpen } from '../shared/session-feedback';
+import { tickingClock } from '../shared/server-clock';
 
 @Component({
   selector: 'app-user-feedback',
   templateUrl: 'user-feedback.component.html',
+  styles: `
+    label,
+    textarea {
+      display: block;
+    }
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 480px;
+      margin: 4px 0 8px;
+      font: inherit;
+    }
+    :host-context(.feedback) textarea {
+      max-width: none;
+    }
+  `,
   imports: [StarBarComponent, MatButtonModule],
 })
 export class UserFeedbackComponent {
@@ -18,12 +36,15 @@ export class UserFeedbackComponent {
   ds = inject(DataService);
   auth = inject(AuthService);
 
-  environment = environment;
-
   readonly session = input<Session>(undefined);
-  uid;
-  count = 0;
+
+  private now = tickingClock();
+  /** Reviews open by themselves when the session starts. */
+  open = computed(() => reviewsOpen(this.session(), this.now()));
+
   saved = signal(false);
+  /** Why the last save failed, shown until one works. */
+  error = signal('');
   saveButtonText = computed(() => (this.saved() ? 'Saved!' : 'Save'));
   saveButtonDisabled = computed(() => this.saved());
 
@@ -51,22 +72,19 @@ export class UserFeedbackComponent {
     this.saveWithData({ ...this.feedback(), comment: val });
   }
 
-  saveWithData(feedbackData: Feedback) {
+  async saveWithData(feedbackData: Feedback) {
     const path = this.editableFeedbackPath();
-    if (path) {
-      const dataToSave = { ...feedbackData };
-      delete dataToSave.$key;
-      const feedbackRef = ref(this.db, path);
-      set(feedbackRef, dataToSave).then(() => {
-        this.saved.set(true);
-        setTimeout(() => {
-          this.saved.set(false);
-        }, 2000);
-      });
+    if (!path) return;
+    const dataToSave = { ...feedbackData };
+    delete dataToSave.$key;
+    try {
+      await set(ref(this.db, path), dataToSave);
+      this.error.set('');
+      this.saved.set(true);
+      setTimeout(() => this.saved.set(false), 2000);
+    } catch (error) {
+      console.error('Error saving session feedback', error);
+      this.error.set("Sorry, that didn't save. Check your connection and try again.");
     }
-  }
-
-  save() {
-    this.saveWithData(this.feedback());
   }
 }

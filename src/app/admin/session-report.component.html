@@ -25,9 +25,9 @@
             </td>
             @if (session.ratingsCount > 0) {
               <td>{{ session.ratingsCount }}</td>
-              <td>{{ session.speaker }}</td>
-              <td>{{ session.content }}</td>
-              <td>{{ session.recommendation }}</td>
+              <td>{{ (session.speaker | number: '1.1-1') ?? '–' }}</td>
+              <td>{{ (session.content | number: '1.1-1') ?? '–' }}</td>
+              <td>{{ (session.recommendation | number: '1.1-1') ?? '–' }}</td>
             } @else {
               <td colspan="4" class="text muted">No feedback</td>
             }

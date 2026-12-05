@@ -80,7 +80,7 @@ We keep the same codebase every year but move to a new Firebase project.
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
 3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags (`showRegister`, `showSponsor`, and so on). The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule isn't a flag here: it starts hidden in a new year's project, and an admin announces it from the admin (see [Announcing the schedule](#announcing-the-schedule)).
+   feature flags (`showRegister`, `showVolunteer`, and so on). The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule and the Sponsor link aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off and the Sponsor link starts on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -264,9 +264,9 @@ database, so don't put anything secret in them.
 
 ### Announcing the schedule
 
-The schedule is announced with the **Show the schedule** switch on the admin Overview (`/admin/overview`), with
-no deploy. It takes effect for everyone right away, and can be switched back off. The card also says how many
-published sessions still have no time or room.
+The schedule is announced with the **Show the schedule** switch on the admin Site settings page
+(`/admin/settings`), with no deploy. It takes effect for everyone right away, and can be switched back off. The
+card also says how many published sessions still have no time or room.
 
 Until it's on, the site has no Schedule link, and session pages, speakers' edit pages, calendar files, the
 sitemap and the data for search engines leave out times and rooms. The switch doesn't hide the `/schedule` page
@@ -278,6 +278,27 @@ The switch is stored at `devfest<year>/settings/showSchedule` (anyone can read i
 it needs the database rules deployed (see
 [How the site is built and deployed](#how-the-site-is-built-and-deployed)), once per year's project. Until they
 are, or while the setting is unset, the schedule stays hidden.
+
+### Getting the site ready for the day of the event
+
+One more switch on Site settings (`/admin/settings`) prepares the site for the day, also with no deploy:
+**Show the Sponsor link**. Switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
+home page stops saying sponsorships are available, and `/sponsors` leaves the sitemap. Sponsors' logos stay on
+the home page, and the `/sponsors` page still opens for anyone with the address. It's on until someone switches
+it off. It's stored beside the schedule's switch, at `devfest<year>/settings/showSponsor`, so it needs the same
+database rules deployed.
+
+Two things happen by themselves, with nothing to switch:
+
+- **Session reviews** open for each session the moment it starts (by its start time, so a session with no time
+  can't be reviewed) and stay open. Sessions with no speakers, like registration and lunch, aren't reviewed. Signed-in attendees can then give up to three star ratings (speaker,
+  content, and whether they'd recommend it) and a comment, from the session's page.
+- **Venue, parking, and survey details** on the home page show by date, from the day before the event to a few
+  days after (`src/app/shared/day-of.ts`).
+
+Read reviews in the admin under **Feedback** (`/admin/reports`: every rating and comment, by session) and
+**Session scores** (`/admin/session-report`: sessions ranked by their averages). A rating an attendee skipped or
+cleared is left out of that average rather than counted as zero.
 
 ### Managing sponsors
 

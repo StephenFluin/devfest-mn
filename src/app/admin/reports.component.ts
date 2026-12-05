@@ -1,28 +1,21 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { DataService, Feedback } from '../shared/data.service';
-import { listResource } from '../realtime-data/firebase';
+import { DataService } from '../shared/data.service';
+import { objectResource } from '../realtime-data/firebase';
+import { FeedbackByUser, Review, summarizeFeedback } from '../shared/session-feedback';
 
 import { AuthService } from '../realtime-data/auth.service';
 import { DecimalPipe } from '@angular/common';
-
-interface SessionFeedback {
-  speaker: number;
-  content: number;
-  recommendation: number;
-  comment?: string;
-  uid: string;
-}
 
 interface SessionReport {
   key: string;
   title: string;
   startTime: string;
   numReviews: number;
-  avgSpeaker: number;
-  avgContent: number;
-  avgRecommendation: number;
-  feedback: SessionFeedback[];
+  avgSpeaker: number | null;
+  avgContent: number | null;
+  avgRecommendation: number | null;
+  feedback: Review[];
 }
 
 @Component({
@@ -49,15 +42,17 @@ interface SessionReport {
             <div class="scores">
               <div class="tile">
                 <span class="label">Speaker</span
-                ><span class="value">{{ session.avgSpeaker | number: '1.1-1' }}</span>
+                ><span class="value">{{ (session.avgSpeaker | number: '1.1-1') ?? '–' }}</span>
               </div>
               <div class="tile">
                 <span class="label">Content</span
-                ><span class="value">{{ session.avgContent | number: '1.1-1' }}</span>
+                ><span class="value">{{ (session.avgContent | number: '1.1-1') ?? '–' }}</span>
               </div>
               <div class="tile">
                 <span class="label">Recommend</span
-                ><span class="value">{{ session.avgRecommendation | number: '1.1-1' }}</span>
+                ><span class="value">{{
+                  (session.avgRecommendation | number: '1.1-1') ?? '–'
+                }}</span>
               </div>
             </div>
             <div class="table-wrap">
@@ -122,79 +117,29 @@ interface SessionReport {
 export class ReportsComponent {
   auth = inject(AuthService);
   ds = inject(DataService);
-  private feedback = listResource<Feedback>(() => this.ds.ref('feedback'), '$key');
+  // Feedback is admin-only, so wait for an admin before asking.
+  private feedback = objectResource<FeedbackByUser>(
+    () => (this.auth.isAdmin() ? this.ds.ref('feedback') : undefined),
+    { initialValue: {} },
+  );
 
-  sessions = computed(() => {
-    const feedbackData = this.feedback();
-    const originalSessions = this.ds.schedule();
-    // Create a map to collect feedback by session key
-    const feedbackBySession = new Map<string, SessionFeedback[]>();
-
-    // Process feedback data
-    if (Array.isArray(feedbackData)) {
-      for (const user of feedbackData) {
-        const userId = user.$key;
-        for (const sessionKey of Object.keys(user)) {
-          if (sessionKey === '$key') continue;
-
-          if (!feedbackBySession.has(sessionKey)) {
-            feedbackBySession.set(sessionKey, []);
-          }
-
-          const userFeedback: SessionFeedback = {
-            speaker: user[sessionKey].speaker || 0,
-            content: user[sessionKey].content || 0,
-            recommendation: user[sessionKey].recommendation || 0,
-            comment: user[sessionKey].comment || '',
-            uid: userId,
-          };
-
-          feedbackBySession.get(sessionKey)!.push(userFeedback);
-        }
-      }
-    }
-
-    // Create session reports
-    const sessionReports: SessionReport[] = [];
-
-    for (const session of originalSessions) {
-      const sessionKey = session.$key;
-      const feedbackList = feedbackBySession.get(sessionKey) || [];
-
-      // Calculate averages (excluding zero values)
-      let totalSpeaker = 0,
-        totalContent = 0,
-        totalRecommendation = 0;
-      let validCount = 0;
-
-      for (const fb of feedbackList) {
-        if (fb.speaker > 0 && fb.content > 0 && fb.recommendation > 0) {
-          totalSpeaker += fb.speaker;
-          totalContent += fb.content;
-          totalRecommendation += fb.recommendation;
-          validCount++;
-        }
-      }
-
-      const report: SessionReport = {
-        key: sessionKey,
-        title: session.title || 'Untitled Session',
-        startTime: session.startTime || '',
-        numReviews: feedbackList.length,
-        avgSpeaker: validCount > 0 ? totalSpeaker / validCount : 0,
-        avgContent: validCount > 0 ? totalContent / validCount : 0,
-        avgRecommendation: validCount > 0 ? totalRecommendation / validCount : 0,
-        feedback: feedbackList,
-      };
-
-      sessionReports.push(report);
-    }
-
-    // Sort by start time
-    sessionReports.sort((a, b) => {
-      return a.startTime.localeCompare(b.startTime);
-    });
-
-    return sessionReports;
+  sessions = computed<SessionReport[]>(() => {
+    const summaries = summarizeFeedback(this.feedback());
+    return this.ds
+      .schedule()
+      .map((session) => {
+        const summary = summaries.get(session.$key);
+        return {
+          key: session.$key,
+          title: session.title || 'Untitled Session',
+          startTime: session.startTime || '',
+          numReviews: summary?.reviews.length ?? 0,
+          avgSpeaker: summary?.averages.speaker ?? null,
+          avgContent: summary?.averages.content ?? null,
+          avgRecommendation: summary?.averages.recommendation ?? null,
+          feedback: summary?.reviews ?? [],
+        };
+      })
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
   });
 }

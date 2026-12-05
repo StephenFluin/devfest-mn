@@ -84,7 +84,7 @@ export class HomeComponent {
   cfp = cfpState();
   dayOf = dayOf();
   slugify = slugify;
-  private ds = inject(DataService);
+  ds = inject(DataService);
 
   private visibleSponsors = listResource<Sponsor>(
     () => query(this.ds.ref('sponsors'), orderByChild('visible'), equalTo(true)),
