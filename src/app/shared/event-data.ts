@@ -34,10 +34,17 @@ const inEventZone = (date: Date) => {
 };
 
 const HOUR = 3_600_000;
+/** How long attendees get to walk between back-to-back talks. */
+const TRAVEL_TIME = 5 * 60_000;
+
+/** Talks have speakers; breaks like registration and lunch don't. */
+const hasSpeakers = (session: Session) =>
+  Object.values(session.speakers ?? {}).some((speaker) => !!speaker);
 
 /**
  * A session runs one hour per block, or until the next session in its room (or the next session
- * for everyone) starts, whichever is sooner. Null if it has no start time yet.
+ * for everyone) starts, whichever is sooner. A talk that runs right up to another talk, in any
+ * room, ends 5 minutes sooner so attendees can get to the next one. Null if it has no start time.
  */
 export function sessionEnd(session: Session, schedule: Session[]): Date | null {
   if (!session.startTime) return null;
@@ -51,7 +58,19 @@ export function sessionEnd(session: Session, schedule: Session[]): Date | null {
       .map((other) => new Date(withOffset(other.startTime)).getTime())
       .filter((time) => time > start),
   );
-  return new Date(Math.min(start + (session.blocks || 1) * HOUR, nextStart));
+  const end = Math.min(start + (session.blocks || 1) * HOUR, nextStart);
+  // Back-to-back talks leave attendees time to get to the next one. Breaks (registration, lunch)
+  // keep their times, and a talk that runs into a break needs no gap.
+  const backToBack =
+    hasSpeakers(session) &&
+    schedule.some(
+      (other) =>
+        other.$key !== session.$key &&
+        other.startTime &&
+        hasSpeakers(other) &&
+        new Date(withOffset(other.startTime)).getTime() === end,
+    );
+  return new Date(backToBack ? end - TRAVEL_TIME : end);
 }
 
 const venue = {

@@ -86,6 +86,49 @@ describe('sessionEnd', () => {
     expect(ends(first, [first, clash, unscheduled])).toBe(iso('10:15'));
   });
 
+  describe('between back-to-back talks', () => {
+    const by = { speakers: { a: 'jane' } };
+
+    it('ends 5 minutes before the next talk in its room', () => {
+      const first = talk('first', '09:15', 'Auditorium', by);
+      const next = talk('next', '09:55', 'Auditorium', by);
+      expect(ends(first, [first, next])).toBe(iso('09:50'));
+    });
+
+    it('ends 5 minutes before a talk in another room starts as it ends', () => {
+      const first = talk('first', '09:15', 'Auditorium', by);
+      const elsewhere = talk('elsewhere', '10:15', 'Schulze 127', by);
+      expect(ends(first, [first, elsewhere])).toBe(iso('10:10'));
+    });
+
+    it('ends 5 minutes before a talk for everyone', () => {
+      const last = talk('last', '16:40', 'Schulze 127', by);
+      const closing = talk('closing', '17:20', 'Auditorium', { track: 'all', ...by });
+      expect(ends(last, [last, closing])).toBe(iso('17:15'));
+    });
+
+    it('runs right up to a break, like lunch', () => {
+      const first = talk('first', '11:15', 'Auditorium', by);
+      const lunch = talk('lunch', '11:50', 'Lunch Room', { track: 'all' });
+      expect(ends(first, [first, lunch])).toBe(iso('11:50'));
+    });
+
+    it("doesn't shorten a break", () => {
+      const lunch = talk('lunch', '11:50', 'Lunch Room', { track: 'all' });
+      const next = talk('next', '13:00', 'Auditorium', by);
+      expect(ends(lunch, [lunch, next])).toBe(iso('12:50'));
+      const registration = talk('registration', '08:00', 'Auditorium', { track: 'all' });
+      const welcome = talk('welcome', '09:00', 'Auditorium', { track: 'all', ...by });
+      expect(ends(registration, [registration, welcome])).toBe(iso('09:00'));
+    });
+
+    it("doesn't shorten a talk with nothing right after it", () => {
+      const first = talk('first', '09:15', 'Auditorium', by);
+      const later = talk('later', '10:35', 'Auditorium', by);
+      expect(ends(first, [first, later])).toBe(iso('10:15'));
+    });
+  });
+
   it('is null without a start time, or with one that is not a date', () => {
     expect(sessionEnd(talk('unscheduled', undefined, 'Auditorium'), [])).toBeNull();
     expect(sessionEnd({ $key: 'bad', startTime: 'tomorrow-ish' }, [])).toBeNull();
