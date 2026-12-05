@@ -125,6 +125,10 @@ import { tickingClock } from '../shared/server-clock';
     .description :first-child {
       margin-top: 0;
     }
+    .slides {
+      margin: 24px 0 0;
+      font-weight: 600;
+    }
     .note {
       margin: 0 0 24px;
       padding: 12px 16px;

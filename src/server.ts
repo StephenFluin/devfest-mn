@@ -927,8 +927,8 @@ app.post('/api/speaker-edit/:token/profile', express.json({ limit: '32kb' }), as
  * photo upload, holding the invite token is the permission, and the server writes with its own
  * service account: the database rules can't tell who presents a session (its speakers are stored
  * under push IDs) or compute talk end times, so they leave the schedule to admins. Only the title,
- * description and updatedAt (plus the description rendered to HTML) are ever written, and title
- * changes are rejected starting 1 day after the talk concludes.
+ * description, slides link and updatedAt (plus the description rendered to HTML) are ever written,
+ * and title and slides link changes are rejected starting 1 day after the talk concludes.
  */
 app.post(
   '/api/speaker-edit/:token/sessions/:session',
@@ -963,6 +963,7 @@ app.post(
       const titleLocked = isSessionTitleLocked(session, schedule);
       const result = speakerSessionUpdate(req.body, {
         existingTitle: session.title,
+        existingSlidesUrl: session.slidesUrl,
         titleLocked,
       });
       if ('error' in result) {

@@ -3,8 +3,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { set } from 'firebase/database';
+import { getDownloadURL, getStorage, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { DataService, Session, spansSchedule } from '../shared/data.service';
-import { objectResource } from '../realtime-data/firebase';
+import { FIREBASE_APP, objectResource } from '../realtime-data/firebase';
 import { EditHistoryComponent } from './edit-history.component';
 import { SpeakerSelectorComponent } from './speaker-selector.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -28,6 +29,8 @@ import {
   warnOnPageUnload,
 } from '../shared/unsaved-changes';
 import { SESSION_PLANNING_PATH } from './session-planning.component';
+import { MAX_SLIDES_URL, SLIDE_FILE_TYPES, slidesFileType, slidesUrl } from '../shared/slides';
+import { uniquePhotoName } from './sffb/photo-upload';
 
 @Component({
   templateUrl: './session-edit.component.html',
@@ -51,6 +54,36 @@ import { SESSION_PLANNING_PATH } from './session-planning.component';
     }
     .speaker-link:hover {
       text-decoration: underline;
+    }
+    /* A file input dressed as a stroked button, like the photo uploader's. */
+    .upload {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 40px;
+      padding: 0 24px;
+      border-radius: 999px;
+      border: 1px solid var(--mat-sys-outline);
+      color: var(--mat-sys-primary);
+      font: var(--mat-sys-label-large);
+      cursor: pointer;
+    }
+    .upload:hover {
+      background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+    }
+    .upload.busy {
+      opacity: 0.6;
+      cursor: progress;
+    }
+    .upload input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .upload:has(input:focus-visible) {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
   `,
   imports: [
@@ -201,6 +234,49 @@ export class SessionEditComponent implements UnsavedChangesForm {
     session.startTime = time ? `${environment.eventDate}T${time}${eventUtcOffset}` : undefined;
   }
 
+  readonly maxSlidesUrl = MAX_SLIDES_URL;
+  readonly slideFileTypes = Object.keys(SLIDE_FILE_TYPES)
+    .map((extension) => `.${extension}`)
+    .join(',');
+  private storage = getStorage(inject(FIREBASE_APP));
+  uploadingSlides = signal(false);
+  slidesError = signal('');
+
+  /**
+   * Uploads a slides file to devfest<year>/slides/<session>/ in Storage (storage.rules lets admins
+   * with the admin claim do this) and puts its download URL in the slides link, for the next save.
+   */
+  async uploadSlides(session: Session, inputBox: HTMLInputElement) {
+    const file = inputBox.files?.[0];
+    if (!file || !session.$key || this.uploadingSlides()) return;
+    const type = slidesFileType(file);
+    if ('error' in type) {
+      this.slidesError.set(type.error);
+      inputBox.value = '';
+      return;
+    }
+    this.uploadingSlides.set(true);
+    this.slidesError.set('');
+    try {
+      const path = `devfest${environment.year}/slides/${session.$key}/${uniquePhotoName(file.name)}`;
+      const uploaded = await uploadBytes(storageRef(this.storage, path), file, {
+        contentType: type.contentType,
+        cacheControl: 'max-age=604800',
+      });
+      session.slidesUrl = await getDownloadURL(uploaded.ref);
+    } catch (err) {
+      console.error('Unable to upload slides', err);
+      this.slidesError.set(
+        err?.code === 'storage/unauthorized'
+          ? 'Uploading slides needs the Firebase Storage admin claim. You can paste a link instead.'
+          : `Couldn't upload ${file.name}.`,
+      );
+    } finally {
+      this.uploadingSlides.set(false);
+      inputBox.value = '';
+    }
+  }
+
   saving = signal(false);
   deleting = signal(false);
   saveError = signal('');
@@ -213,6 +289,13 @@ export class SessionEditComponent implements UnsavedChangesForm {
     if (this.busy()) return;
     this.saving.set(true);
     this.saveError.set('');
+    const slides = slidesUrl(session.slidesUrl);
+    if ('error' in slides) {
+      this.saveError.set(slides.error);
+      this.saving.set(false);
+      return;
+    }
+    session.slidesUrl = slides.url ?? undefined;
     try {
       this.setTime(session, this.timeOf(session.startTime));
       // null also clears notes saved on the public session before they moved.

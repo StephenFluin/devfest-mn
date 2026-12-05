@@ -18,6 +18,17 @@ service firebase.storage {
       allow delete: if request.auth.token.admin == true;
     }
 
+    // Session slides, uploaded from the session editor. Keep the types in step with
+    // SLIDE_FILE_TYPES in src/app/shared/slides.ts.
+    match /{year}/slides/{sessionId}/{filename} {
+      allow create: if request.auth.token.admin == true
+        && year.matches('devfest[0-9]{4}')
+        && request.resource.size > 0
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches('application/(pdf|vnd[.]openxmlformats-officedocument[.]presentationml[.]presentation|vnd[.]ms-powerpoint|vnd[.]apple[.]keynote|vnd[.]oasis[.]opendocument[.]presentation)');
+      allow delete: if request.auth.token.admin == true;
+    }
+
     match /{year}/sponsors/{filename} {
       allow create: if request.auth.token.admin == true
         && year.matches('devfest[0-9]{4}')

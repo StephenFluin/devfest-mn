@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
 import { tickingClock } from '../shared/server-clock';
+import { MAX_SLIDES_URL, slidesUrl } from '../shared/slides';
 import { formChanged, mergeDraftList } from '../shared/unsaved-changes';
 import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
 
 /**
- * An invited speaker's sessions on their edit page. They can change each session's title and
- * description (titles lock 1 day after the talk concludes); when and where it is, its track and
+ * An invited speaker's sessions on their edit page. They can change each session's title,
+ * description and slides link (the title and slides link lock 1 day after the talk concludes); when and where it is, its track and
  * who's presenting are shown but stay with the organizers. Saves go through the server, which
  * checks the invite and lock window (see /api/speaker-edit in server.ts).
  */
@@ -42,6 +43,25 @@ import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
             [maxlength]="limits.description"
           ></textarea>
         </label>
+        <label
+          >Slides link
+          <input
+            type="url"
+            [name]="'slides-' + session.$key"
+            [(ngModel)]="session.slidesUrl"
+            [disabled]="titleLocked(session)"
+            [maxlength]="maxSlidesUrl"
+            placeholder="https://"
+        /></label>
+        <p class="muted field-note">
+          @if (titleLocked(session)) {
+            The slides link is locked now that your talk has concluded. To change it, email
+            <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
+          } @else {
+            A link to your slides, such as Google Slides, Speaker Deck or a PDF, shown on your
+            session's page. You can add or change it until a day after your talk.
+          }
+        </p>
         <dl>
           @if (session.track && session.track !== 'all') {
             <dt>Track</dt>
@@ -128,6 +148,7 @@ export class SpeakerSessionsComponent {
 
   readonly limits = SESSION_LIMITS;
   readonly eventDate = environment.eventDateDisplay;
+  readonly maxSlidesUrl = MAX_SLIDES_URL;
 
   saving = signal<string | undefined>(undefined);
   status = signal<Record<string, string>>({});
@@ -153,7 +174,8 @@ export class SpeakerSessionsComponent {
     return this.sessions().some((session, index) => {
       const original = originals[index];
       if (!this.titleLocked(session)) return formChanged(original, session);
-      return formChanged({ ...original, title: undefined }, { ...session, title: undefined });
+      const unlocked = { title: undefined, slidesUrl: undefined };
+      return formChanged({ ...original, ...unlocked }, { ...session, ...unlocked });
     });
   }
 
@@ -172,7 +194,19 @@ export class SpeakerSessionsComponent {
     const before = this.originals().find((original) => original.$key === session.$key);
     const locked = this.titleLocked(session);
     const description = session.description?.trim() || undefined;
-    const payload = locked ? { description } : { title: session.title?.trim() ?? '', description };
+    // The slides link is only sent while it's unlocked, so the server leaves it alone after.
+    const checked = locked ? undefined : slidesUrl(session.slidesUrl);
+    if (checked && 'error' in checked) {
+      this.setStatus(session, checked.error);
+      this.saving.set(undefined);
+      return;
+    }
+    const slides = checked as { url: string | null } | undefined;
+    const payload: Partial<Session> = locked
+      ? { description }
+      : { title: session.title?.trim() ?? '', description };
+    // null, not undefined, so JSON still sends a cleared link.
+    if (slides) payload.slidesUrl = slides.url;
     try {
       const response = await fetch(
         `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}`,
@@ -188,6 +222,7 @@ export class SpeakerSessionsComponent {
       }
       // Sync trimmed values onto the working copy so it matches the saved record when RTDB echoes.
       Object.assign(session, payload);
+      if (slides) session.slidesUrl = slides.url ?? undefined;
       this.setStatus(session, 'Saved. Thanks!');
       // The server made the change; the edit log entry comes from here, where it's known who's
       // signed in. Trimmed like the server trims them, so stray spaces aren't logged as a change.

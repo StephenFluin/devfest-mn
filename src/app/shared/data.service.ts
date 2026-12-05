@@ -37,6 +37,11 @@ export interface Session {
    */
   renderedDescription?: string | null;
   notes?: string;
+  /**
+   * Where the session's slides are: a file an admin uploaded, or a link to them elsewhere. Speakers
+   * can set it until a day after the talk ends (see shared/slides.ts).
+   */
+  slidesUrl?: string | null;
   /** Shown on the public site. Speakers' sessions start unpublished, so organizers can review them. */
   published?: boolean;
   /** Only in the session editor; stored separately at adminNotes/<session>. */
