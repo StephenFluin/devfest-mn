@@ -26,7 +26,7 @@ const NAV = [
   {
     label: 'Manage',
     links: [
-      { path: '/admin/overview', label: 'Overview' },
+      { path: '/admin/settings', label: 'Site settings' },
       { path: '/admin/rooms', label: 'Rooms' },
       { path: '/admin/volunteers', label: 'Volunteers' },
       { path: '/admin/admins', label: 'Admins' },

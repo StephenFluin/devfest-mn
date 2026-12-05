@@ -24,18 +24,19 @@ export const AdminRoutes: Routes = [
         path: '',
         loadComponent: () => import('./admin.component').then((m) => m.AdminComponent),
         children: [
-          // /admin opens on ticket sales until the event, then on the overview. This has to
+          // /admin opens on ticket sales until the event, then on the site settings. This has to
           // come first: the guarded group below has an empty path, so for admins it would
           // otherwise match /admin with no page to show.
           {
             path: '',
             pathMatch: 'full',
-            redirectTo: () => (Date.now() < eventDayStart ? 'burndown' : 'overview'),
+            redirectTo: () => (Date.now() < eventDayStart ? 'burndown' : 'settings'),
           },
           // Not guarded: it tells non-admins they aren't one yet.
           {
-            path: 'overview',
-            loadComponent: () => import('./admin-home.component').then((m) => m.AdminHomeComponent),
+            path: 'settings',
+            loadComponent: () =>
+              import('./site-settings.component').then((m) => m.SiteSettingsComponent),
           },
           {
             path: '',
@@ -117,9 +118,10 @@ export const AdminRoutes: Routes = [
               },
             ],
           },
-          // Pages someone can't open (or that don't exist) go to the overview, not /admin,
-          // which for a non-admin before the event would loop through ticket sales.
-          { path: '**', redirectTo: 'overview' },
+          // Pages someone can't open (or that don't exist, like the old /admin/overview) go to the
+          // site settings, not /admin, which for a non-admin before the event would loop through
+          // ticket sales.
+          { path: '**', redirectTo: 'settings' },
         ],
       },
     ],

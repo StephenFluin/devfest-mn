@@ -220,7 +220,7 @@
     </section>
   }
 
-  @if (sponsorGroups().length || environment.showSponsor) {
+  @if (sponsorGroups().length || ds.showSponsor()) {
     <section id="home-section-sponsors" class="section-background">
       <div>
         <h2>{{ environment.year }} Sponsors</h2>
@@ -239,7 +239,7 @@
             }
           </div>
         }
-        @if (environment.showSponsor) {
+        @if (ds.showSponsor()) {
           <p>Sponsorships are still available! <a routerLink="/sponsors">Inquire Now</a></p>
         }
       </div>
@@ -251,7 +251,7 @@
       <h2>Join Us</h2>
       <h3>Let us know how you want to get involved!</h3>
       <div class="cta-block">
-        @if (environment.showSponsor) {
+        @if (ds.showSponsor()) {
           <a routerLink="/sponsors" class="cta all-caps">Sponsor</a>
         }
         @if (cfp() === 'open') {

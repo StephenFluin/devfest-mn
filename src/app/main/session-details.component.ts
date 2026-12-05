@@ -9,7 +9,6 @@ import { UserFeedbackComponent } from './user-feedback.component';
 import { SpeakerContainerComponent } from './speaker-container.component';
 import { KeyValuePipe } from '@angular/common';
 import { AgendaService } from '../shared/agenda.service';
-import { environment } from '../../environments/environment';
 import { calendarEvent, googleCalendarUrl, icsPath } from '../shared/calendar';
 import { sessionEnd } from '../shared/event-data';
 
@@ -204,8 +203,6 @@ import { sessionEnd } from '../shared/event-data';
 export class SessionDetailsComponent {
   ds = inject(DataService);
   auth = inject(AuthService);
-
-  environment = environment;
 
   readonly session = input<Session>(undefined);
 

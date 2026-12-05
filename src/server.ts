@@ -75,20 +75,21 @@ interface SitemapEntry {
   updated?: number;
 }
 
-/**
- * Whether an admin has announced the schedule (settings/showSchedule, set on the admin Overview).
- * Not announced if the setting can't be read.
- */
-async function scheduleAnnounced(): Promise<boolean> {
+/** The admins' site-wide switches (set on the admin Site settings page); empty if they can't be read. */
+async function siteSettings(): Promise<Settings> {
   try {
-    const settings = await readJson<Settings | null>(
-      publicDatabase(`devfest${environment.year}/settings`),
+    return (
+      (await readJson<Settings | null>(publicDatabase(`devfest${environment.year}/settings`))) ?? {}
     );
-    return settings?.showSchedule === true;
   } catch (error) {
     console.error('Error reading settings:', error);
-    return false;
+    return {};
   }
+}
+
+/** Whether an admin has announced the schedule. Not announced if the setting can't be read. */
+async function scheduleAnnounced(): Promise<boolean> {
+  return (await siteSettings()).showSchedule === true;
 }
 
 async function sitemapEntries(): Promise<SitemapEntry[]> {
@@ -96,7 +97,6 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
     path,
   }));
   if (cfpStateAt() === 'open') entries.push({ path: 'speaker-cfp' });
-  if (environment.showSponsor) entries.push({ path: 'sponsors' });
 
   // Only schedule and speakers are public; the rest of the year is admin-only.
   const fetchPublic = async (child: 'schedule' | 'speakers') => {
@@ -111,11 +111,12 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   const latest = (items: SitemapEntry[]) =>
     Math.max(0, ...items.map((item) => item.updated ?? 0)) || undefined;
 
-  const [allSessions, speakers, showSchedule] = await Promise.all([
+  const [allSessions, speakers, settings] = await Promise.all([
     fetchPublic('schedule'),
     fetchPublic('speakers'),
-    scheduleAnnounced(),
+    siteSettings(),
   ]);
+  if (settings.showSponsor !== false) entries.push({ path: 'sponsors' });
   const schedule = allSessions.filter(([, session]) => session.published);
   // Speaker pages show their sessions and session pages show their speakers, so each page changes
   // when either side is saved.
@@ -136,7 +137,7 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
           ),
         ) || undefined,
     }));
-  if (showSchedule) {
+  if (settings.showSchedule === true) {
     entries.push({ path: 'schedule', updated: latest(sessions) });
   }
   entries.push(...sessions);

@@ -109,11 +109,15 @@ export interface Feedback {
 
 /**
  * Site-wide switches, stored at settings so changing one needs no deploy. Admins set them on the
- * admin Overview; anyone can read them.
+ * admin Site settings page; anyone can read them.
  */
 export interface Settings {
   /** Whether the schedule has been announced (see DataService.showSchedule). */
   showSchedule?: boolean;
+  /** Whether the site invites new sponsors (see DataService.showSponsor). On unless set to false. */
+  showSponsor?: boolean;
+  /** Whether attendees can rate sessions (see DataService.showFeedback). */
+  showFeedback?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -161,16 +165,30 @@ export class DataService {
   });
 
   /**
-   * Whether the schedule has been announced, which admins switch on from the admin Overview. Until
+   * Whether the schedule has been announced, which admins switch on from Site settings. Until
    * then the site has no Schedule link, and session pages, speakers' edit pages, calendar files,
    * the sitemap and the data for search engines leave out times and rooms. Off while it's unset or
    * can't be read.
    */
   showSchedule = computed(() => this.settings().showSchedule === true);
 
-  /** Announces the schedule or takes that back. Admins only; the database rules check. */
-  setShowSchedule(show: boolean) {
-    return set(this.ref('settings/showSchedule'), show);
+  /**
+   * Whether the site invites new sponsors: the Sponsor link in the menu and the calls to sponsor on
+   * the home page. Admins switch it off from Site settings once it's too late to sponsor (the day
+   * of the event, say). Sponsors' logos and the /sponsors page itself stay. On while it's unset or
+   * can't be read.
+   */
+  showSponsor = computed(() => this.settings().showSponsor !== false);
+
+  /**
+   * Whether attendees can rate sessions, which admins switch on from Site settings for the day of
+   * the event. Off while it's unset or can't be read.
+   */
+  showFeedback = computed(() => this.settings().showFeedback === true);
+
+  /** Changes a site-wide switch for everyone right away. Admins only; the database rules check. */
+  setSetting(key: keyof Settings, value: boolean) {
+    return set(this.ref(`settings/${key}`), value);
   }
 
   /**

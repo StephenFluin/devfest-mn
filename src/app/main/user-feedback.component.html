@@ -1,34 +1,48 @@
-@if (auth.uid() && environment.showFeedback) {
+@if (!ds.showFeedback()) {
+  <!-- Reviews are closed (Site settings in the admin). -->
+} @else if (auth.uid()) {
   <div>
-    <div>How would you rate this speaker?</div>
+    <div id="feedback-speaker">How would you rate this speaker?</div>
     <app-star-bar
+      role="group"
+      aria-labelledby="feedback-speaker"
       (newSelection)="saveSpeaker($event)"
       [selected]="feedback().speaker"
     ></app-star-bar>
-    <div>How would you rate the content?</div>
+    <div id="feedback-content">How would you rate the content?</div>
     <app-star-bar
+      role="group"
+      aria-labelledby="feedback-content"
       (newSelection)="saveContent($event)"
       [selected]="feedback().content"
     ></app-star-bar>
-    <div>Would you recommend this session?</div>
+    <div id="feedback-recommendation">Would you recommend this session?</div>
     <app-star-bar
+      role="group"
+      aria-labelledby="feedback-recommendation"
       (newSelection)="saveRecommendation($event)"
       [selected]="feedback().recommendation"
     ></app-star-bar>
-    <div>Comments</div>
-    <input
+    <label for="feedback-comment">Comments</label>
+    <textarea
+      id="feedback-comment"
       #feedbackComment
+      rows="3"
+      maxlength="1999"
       (blur)="saveComment(feedbackComment.value)"
       [value]="feedback().comment || ''"
-    />
+    ></textarea>
     <input
       type="submit"
-      (click)="save()"
+      (click)="saveComment(feedbackComment.value)"
       [value]="saveButtonText()"
       [disabled]="saveButtonDisabled()"
     />
+    @if (error(); as error) {
+      <p role="alert">{{ error }}</p>
+    }
   </div>
-} @else if (environment.showFeedback) {
+} @else {
   <button
     (click)="auth.login()"
     (pointerenter)="auth.preload()"
