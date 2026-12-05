@@ -1,9 +1,9 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
-import { formChanged } from '../shared/unsaved-changes';
+import { formChanged, mergeDraftList } from '../shared/unsaved-changes';
 import { SESSION_LIMITS } from './speaker-session-edit';
 
 /**
@@ -114,10 +114,16 @@ export class SpeakerSessionsComponent {
   saving = signal<string | undefined>(undefined);
   status = signal<Record<string, string>>({});
 
-  /** Copies, so form edits don't leak into the shared live data before saving. */
-  sessions = computed<Session[]>(() => this.originals().map((session) => ({ ...session })));
-
   private originals = computed(() => this.ds.sessionsFor(this.speakerKey(), { unpublished: true }));
+
+  /**
+   * Working copies for the forms. Preserves unsaved edits on every session when live RTDB updates
+   * arrive (for example, saving one session won't wipe unsaved edits in another session).
+   */
+  sessions = linkedSignal<Session[], Session[]>({
+    source: this.originals,
+    computation: (next, previous) => mergeDraftList(previous?.source, previous?.value, next),
+  });
 
   hasUnsavedChanges() {
     const originals = this.originals();
@@ -137,13 +143,18 @@ export class SpeakerSessionsComponent {
     this.saving.set(session.$key);
     this.setStatus(session, '');
     const before = this.originals().find((original) => original.$key === session.$key);
+    const title = session.title?.trim() ?? '';
+    const description = session.description?.trim() || undefined;
+    // Sync trimmed values onto the working copy so it matches the saved record when RTDB echoes.
+    session.title = title;
+    session.description = description;
     try {
       const response = await fetch(
         `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: session.title, description: session.description }),
+          body: JSON.stringify({ title, description }),
         },
       );
       const result = await response.json().catch(() => ({}));
@@ -158,7 +169,7 @@ export class SpeakerSessionsComponent {
         session.$key,
         'update',
         before,
-        { title: session.title?.trim(), description: session.description?.trim() },
+        { title, description },
         this.speakerKey(),
       );
     } catch (err) {
