@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TextFieldModule } from '@angular/cdk/text-field';
 
-import { DataService, Speaker } from '../shared/data.service';
+import { DataService, Speaker, SpeakerInvite } from '../shared/data.service';
 import { EditHistoryComponent } from './edit-history.component';
 import { UploaderComponent } from './sffb/uploader.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,6 +20,7 @@ import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from '../speaker-invite/speaker-kit.component';
 import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
+import { CopyButtonComponent } from './copy-button.component';
 
 @Component({
   templateUrl: './speaker-edit.component.html',
@@ -62,8 +63,19 @@ import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
       gap: 2px;
       margin: 8px 0 0;
     }
+    /* A link with its Copy button beside it. */
+    .link-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 8px;
+    }
+    .link-row a {
+      overflow-wrap: anywhere;
+    }
   `,
   imports: [
+    CopyButtonComponent,
     RouterLink,
     TextFieldModule,
     MatFormFieldModule,
@@ -139,14 +151,20 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
   }
 
   hasUnsavedChanges() {
-    return !this.finished && formChanged(this.original(), this.speakerData());
+    const edit = this.inviteEdit();
+    return (
+      !this.finished &&
+      (formChanged(this.original(), this.speakerData()) ||
+        (!!edit && edit.email.trim() !== edit.invite.email))
+    );
   }
 
   auth = inject(AuthService);
   inviteLink = inviteLink;
   inviteStatus = signal('');
   inviteEmail = '';
-  creatingInvite = signal(false);
+  inviteBusy = signal(false);
+  inviteEdit = signal<{ invite: SpeakerInvite; email: string } | null>(null);
 
   /** Invites sent to this speaker, whose links let them edit their own profile. */
   invites = resource({
@@ -156,8 +174,8 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
 
   async createInvite(speaker: Speaker) {
     const email = this.inviteEmail.trim();
-    if (!speaker.$key || !speaker.name?.trim() || !email || this.creatingInvite()) return;
-    this.creatingInvite.set(true);
+    if (!speaker.$key || !speaker.name?.trim() || !email || this.inviteBusy()) return;
+    this.inviteBusy.set(true);
     this.inviteStatus.set('Creating invite link...');
     try {
       await this.ds.createSpeakerInvite(speaker.$key, speaker.name.trim(), email);
@@ -167,7 +185,32 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     } catch (err) {
       this.inviteStatus.set(`Couldn't create the invite link: ${err.message ?? err}`);
     } finally {
-      this.creatingInvite.set(false);
+      this.inviteBusy.set(false);
+    }
+  }
+
+  editInviteEmail(invite: SpeakerInvite) {
+    this.inviteStatus.set('');
+    this.inviteEdit.set({ invite, email: invite.email });
+  }
+
+  async saveInviteEmail() {
+    const edit = this.inviteEdit();
+    const email = edit?.email.trim();
+    if (!email || email === edit.invite.email || this.inviteBusy()) return;
+    this.inviteBusy.set(true);
+    this.inviteStatus.set('Saving email…');
+    try {
+      await this.ds.updateSpeakerInviteEmail(edit.invite, email);
+      this.invites.reload();
+      this.inviteEdit.set(null);
+      this.inviteStatus.set(
+        `Email updated to ${email}. Use the invite email button to send the link.`,
+      );
+    } catch (err) {
+      this.inviteStatus.set(`Couldn't update the email. ${err.message ?? err}`);
+    } finally {
+      this.inviteBusy.set(false);
     }
   }
 
@@ -184,6 +227,8 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     send: () => (idToken: string | undefined, token: string) => Promise<void>,
     token: string,
   ) {
+    if (this.inviteBusy() || this.inviteEdit() || this.invites.isLoading()) return;
+    this.inviteBusy.set(true);
     this.inviteStatus.set('Sending...');
     try {
       await send()(await this.auth.idToken(), token);
@@ -191,11 +236,14 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
       this.invites.reload();
     } catch (err) {
       this.inviteStatus.set(err.message);
+    } finally {
+      this.inviteBusy.set(false);
     }
   }
 
   async save(speaker: Speaker, event: Event) {
     event.preventDefault();
+    if (this.inviteEdit() || this.inviteBusy()) return;
     this.finished = true;
     speaker.bluesky = blueskyHandle(speaker.bluesky);
     speaker.mastodon = mastodonAddress(speaker.mastodon);
