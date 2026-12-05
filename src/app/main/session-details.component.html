@@ -44,6 +44,11 @@
         @if (session.renderedDescription) {
           <div class="description" [innerHTML]="session.renderedDescription"></div>
         }
+        @if (session.slidesUrl) {
+          <p class="slides">
+            <a [href]="session.slidesUrl" target="_blank" rel="noopener">View the slides</a>
+          </p>
+        }
       </div>
 
       <!-- Talks can be published before they have a slot; their room and time are left off until then. -->

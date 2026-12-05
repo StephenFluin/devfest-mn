@@ -416,7 +416,7 @@ their changes can be logged in `editLog`. Profile saves (`POST /api/speaker-edit
 uploads (`POST /api/speaker-edit/<token>/photo`), and session saves
 (`POST /api/speaker-edit/<token>/sessions/<key>`) all go through the server, which checks the invite token and
 writes with its App Hosting service account. This lets the server lock a speaker's **bio** and each session's
-**title** starting 1 day after the talk concludes (admins can still edit them anytime), while leaving session
+**title** and **slides link** starting 1 day after the talk concludes (admins can still edit them anytime), while leaving session
 descriptions and other profile fields editable. So this needs:
 
 - Anonymous sign-in enabled in the Firebase console (Authentication → Sign-in method → Anonymous), once per

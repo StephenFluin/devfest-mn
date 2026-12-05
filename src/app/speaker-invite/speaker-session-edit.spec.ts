@@ -257,6 +257,58 @@ describe('post-talk lock timing', () => {
   });
 });
 
+describe('speakerSessionUpdate slides', () => {
+  const talk = { title: 'My talk', description: 'About things.' };
+
+  it('saves a slides link before the talk locks', () => {
+    expect(speakerSessionUpdate({ ...talk, slidesUrl: ' https://example.com/deck ' })).toEqual({
+      update: { ...talk, slidesUrl: 'https://example.com/deck' },
+    });
+  });
+
+  it('clears the link with null when it is sent empty', () => {
+    expect(speakerSessionUpdate({ ...talk, slidesUrl: '' })).toEqual({
+      update: { ...talk, slidesUrl: null },
+    });
+  });
+
+  it("leaves the link alone when it isn't sent", () => {
+    expect(speakerSessionUpdate(talk)).toEqual({ update: talk });
+  });
+
+  it('refuses a link that is not a web address', () => {
+    expect(speakerSessionUpdate({ ...talk, slidesUrl: 'javascript:alert(1)' })).toHaveProperty(
+      'error',
+    );
+  });
+
+  describe('a day after the talk ends', () => {
+    const locked = {
+      titleLocked: true,
+      existingTitle: 'My talk',
+      existingSlidesUrl: 'https://example.com/deck',
+    };
+
+    it('refuses a changed or cleared slides link', () => {
+      for (const slidesUrl of ['https://example.com/other', '', null]) {
+        expect(speakerSessionUpdate({ ...talk, slidesUrl }, locked)).toEqual({
+          error: "The slides link can't be changed more than a day after the talk ends.",
+          locked: true,
+        });
+      }
+    });
+
+    it('allows the unchanged link, and leaves it untouched', () => {
+      expect(
+        speakerSessionUpdate({ ...talk, slidesUrl: ' https://example.com/deck ' }, locked),
+      ).toEqual({ update: { description: talk.description } });
+      expect(speakerSessionUpdate({ description: 'New.' }, locked)).toEqual({
+        update: { description: 'New.' },
+      });
+    });
+  });
+});
+
 describe('presents', () => {
   const session = { speakers: { '-pushId1': 'speaker-a', '-pushId2': 'speaker-b' } };
 

@@ -166,6 +166,47 @@
       <app-speaker-selector [session]="session" />
     </section>
 
+    <section class="card" aria-labelledby="slides-heading">
+      <h3 id="slides-heading">Slides</h3>
+      <div class="field-grid">
+        <mat-form-field class="span-all">
+          <mat-label>Slides link</mat-label>
+          <input
+            matInput
+            type="url"
+            [(ngModel)]="session.slidesUrl"
+            [maxlength]="maxSlidesUrl"
+            placeholder="https://"
+          />
+          <mat-hint
+            >Shown on the session's page. Upload a file or paste a link; speakers can set it from
+            their edit link until a day after their talk</mat-hint
+          >
+        </mat-form-field>
+      </div>
+      <div class="actions">
+        @if (session.$key) {
+          <label class="upload" [class.busy]="uploadingSlides()">
+            <input
+              type="file"
+              [accept]="slideFileTypes"
+              (change)="uploadSlides(session, $any($event.target))"
+              [disabled]="uploadingSlides()"
+            />
+            {{ uploadingSlides() ? 'Uploading…' : 'Upload slides' }}
+          </label>
+        } @else {
+          <span class="muted">Create the session first to upload slides.</span>
+        }
+        @if (session.slidesUrl) {
+          <a mat-button [href]="session.slidesUrl" target="_blank" rel="noopener">Open slides</a>
+        }
+        @if (slidesError(); as error) {
+          <span class="status error" role="alert">{{ error }}</span>
+        }
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="notes-heading">
       <h3 id="notes-heading">Notes</h3>
       <div class="field-grid">

@@ -1,5 +1,6 @@
 import type { Session } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, sessionEnd } from '../shared/event-data';
+import { slidesUrl } from '../shared/slides';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import type { UntypedJson } from '../shared/untyped-json';
 
@@ -111,19 +112,24 @@ export function isSpeakerBioLocked(
 export interface SpeakerSessionUpdateOptions {
   /** Current saved title, used to detect whether a locked title was modified. */
   existingTitle?: string;
-  /** True once the session's title is locked (1 day after the talk concludes). */
+  /** Current saved slides link, used to detect whether a locked link was modified. */
+  existingSlidesUrl?: string | null;
+  /** True once the session's title and slides link are locked (1 day after the talk concludes). */
   titleLocked?: boolean;
 }
 
 /**
  * The fields to write for a speaker's edit of their session, or an error to show them. Anything other
- * than the title and description is ignored. When `titleLocked` is true, changing the title is
- * rejected (`locked: true`) while description-only updates remain allowed.
+ * than the title, description and slides link is ignored; the slides link is only written when it's
+ * sent. When `titleLocked` is true, changing the title or slides link is rejected (`locked: true`)
+ * while description-only updates remain allowed.
  */
 export function speakerSessionUpdate(
   body: UntypedJson,
   options?: SpeakerSessionUpdateOptions,
-): { update: Partial<Pick<Session, 'title' | 'description'>> } | { error: string; locked?: true } {
+):
+  | { update: Partial<Pick<Session, 'title' | 'description' | 'slidesUrl'>> }
+  | { error: string; locked?: true } {
   const description = typeof body?.description === 'string' ? body.description.trim() : '';
   if (description.length > SESSION_LIMITS.description) {
     return { error: `Please keep the description under ${SESSION_LIMITS.description} characters` };
@@ -139,7 +145,17 @@ export function speakerSessionUpdate(
         };
       }
     }
-    // Omit title so the database PATCH leaves it untouched.
+    if (body && typeof body === 'object' && 'slidesUrl' in body) {
+      const incoming = slidesUrl(body.slidesUrl);
+      const existing = slidesUrl(options.existingSlidesUrl);
+      if ('error' in incoming || 'error' in existing || incoming.url !== existing.url) {
+        return {
+          error: "The slides link can't be changed more than a day after the talk ends.",
+          locked: true,
+        };
+      }
+    }
+    // Omit title and slides so the database PATCH leaves them untouched.
     return { update: { description: description || null } };
   }
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
@@ -150,7 +166,16 @@ export function speakerSessionUpdate(
     return { error: `Please keep the title under ${SESSION_LIMITS.title} characters` };
   }
   // null clears the field in the database.
-  return { update: { title, description: description || null } };
+  const update = { title, description: description || null };
+  // The slides link is only written when it's sent, so older pages don't clear it.
+  if (!body || typeof body !== 'object' || !('slidesUrl' in body)) {
+    return { update };
+  }
+  const slides = slidesUrl(body.slidesUrl);
+  if ('error' in slides) {
+    return slides;
+  }
+  return { update: { ...update, slidesUrl: slides.url } };
 }
 
 export interface SpeakerProfileUpdateOptions {
