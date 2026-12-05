@@ -19,10 +19,13 @@ import { INVITE_TOKEN, inviteEmail, speakerKitEmail } from './app/speaker-invite
 import { calendarEvent, conferenceCalendarEvent, icsFile } from './app/shared/calendar';
 import { withRenderedMarkdown } from './app/shared/markdown';
 import { cfpStateAt } from './app/shared/cfp-deadline';
-import type { Session, Settings, SpeakerInvite } from './app/shared/data.service';
+import type { Session, Settings, Speaker, SpeakerInvite } from './app/shared/data.service';
 import {
+  isSessionTitleLocked,
+  isSpeakerBioLocked,
   presents,
   SESSION_KEY,
+  speakerProfileUpdate,
   speakerSessionUpdate,
 } from './app/speaker-invite/speaker-session-edit';
 import { publicDatabase, rateLimiter, readJson, serviceDatabase } from './server-helpers';
@@ -855,14 +858,78 @@ app.post(
 );
 
 const speakerSessionLimit = rateLimiter(30, 60_000, 'saves');
+const speakerProfileLimit = rateLimiter(30, 60_000, 'saves');
+
+/**
+ * Saves an invited speaker's edit to their own profile. Like session edits and photo uploads,
+ * holding the invite token is the permission, and the server writes with its own service account
+ * so it can enforce the post-talk bio lock (the database rules can't compute talk end times).
+ * Only editable profile fields and updatedAt (plus the bio rendered to HTML) are written, and bio
+ * changes are rejected starting 1 day after the speaker's last talk concludes.
+ */
+app.post('/api/speaker-edit/:token/profile', express.json({ limit: '32kb' }), async (req, res) => {
+  try {
+    if (!speakerProfileLimit(res)) return;
+    const { token } = req.params;
+    if (!INVITE_TOKEN.test(token)) {
+      res.status(400).json({ error: 'Not an invite token' });
+      return;
+    }
+    const base = `devfest${environment.year}`;
+    // Invites (by token), speakers, and the schedule are public, so these need no credentials.
+    const [invite, scheduleMap] = await Promise.all([
+      readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
+      readJson<Record<string, Session> | null>(publicDatabase(`${base}/schedule`)),
+    ]);
+    if (!invite?.speaker || !SESSION_KEY.test(invite.speaker)) {
+      res.status(404).json({ error: 'No such invite' });
+      return;
+    }
+    const speaker = await readJson<Speaker | null>(
+      publicDatabase(`${base}/speakers/${invite.speaker}`),
+    );
+    if (!speaker) {
+      res.status(404).json({ error: 'No such speaker' });
+      return;
+    }
+    const schedule: Session[] = Object.entries(scheduleMap ?? {}).map(([$key, item]) => ({
+      ...item,
+      $key,
+    }));
+    const bioLocked = isSpeakerBioLocked(invite.speaker, schedule);
+    const result = speakerProfileUpdate(req.body, { existingBio: speaker.bio, bioLocked });
+    if ('error' in result) {
+      res.status(result.locked ? 403 : 400).json({ error: result.error });
+      return;
+    }
+    const db = await serviceDatabase();
+    if (!db) {
+      res.status(503).json({ error: 'Saving profiles is not configured on this server' });
+      return;
+    }
+    await readJson(
+      db(`${base}/speakers/${invite.speaker}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...(await withRenderedMarkdown(result.update)),
+          updatedAt: { '.sv': 'timestamp' },
+        }),
+      }),
+    );
+    res.json({ saved: true });
+  } catch (error) {
+    console.error('Error saving speaker profile:', error);
+    res.status(502).json({ error: 'Unable to save the profile' });
+  }
+});
 
 /**
  * Saves an invited speaker's edit to the title and description of a session they present. Like the
  * photo upload, holding the invite token is the permission, and the server writes with its own
  * service account: the database rules can't tell who presents a session (its speakers are stored
- * under push IDs), so they leave the schedule to admins. Only the title, description and
- * updatedAt (plus the description rendered to HTML) are ever written, so the time, room and the
- * rest stay with the organizers.
+ * under push IDs) or compute talk end times, so they leave the schedule to admins. Only the title,
+ * description and updatedAt (plus the description rendered to HTML) are ever written, and title
+ * changes are rejected starting 1 day after the talk concludes.
  */
 app.post(
   '/api/speaker-edit/:token/sessions/:session',
@@ -875,23 +942,32 @@ app.post(
         res.status(400).json({ error: 'Not a session you can edit' });
         return;
       }
-      const result = speakerSessionUpdate(req.body);
-      if ('error' in result) {
-        res.status(400).json(result);
-        return;
-      }
       const base = `devfest${environment.year}`;
       // Invites (by token) and the schedule are public, so these need no credentials.
-      const [invite, session] = await Promise.all([
+      const [invite, scheduleMap] = await Promise.all([
         readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
-        readJson<Session | null>(publicDatabase(`${base}/schedule/${sessionKey}`)),
+        readJson<Record<string, Session> | null>(publicDatabase(`${base}/schedule`)),
       ]);
       if (!invite?.speaker) {
         res.status(404).json({ error: 'No such invite' });
         return;
       }
+      const schedule: Session[] = Object.entries(scheduleMap ?? {}).map(([$key, item]) => ({
+        ...item,
+        $key,
+      }));
+      const session = schedule.find((item) => item.$key === sessionKey);
       if (!presents(session, invite.speaker)) {
         res.status(403).json({ error: "You're not a speaker on this session" });
+        return;
+      }
+      const titleLocked = isSessionTitleLocked(session, schedule);
+      const result = speakerSessionUpdate(req.body, {
+        existingTitle: session.title,
+        titleLocked,
+      });
+      if ('error' in result) {
+        res.status(result.locked ? 403 : 400).json({ error: result.error });
         return;
       }
       const db = await serviceDatabase();
