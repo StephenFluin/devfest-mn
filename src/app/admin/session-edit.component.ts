@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -21,7 +21,12 @@ import { GetSpeakerPipe } from '../shared/get-speaker.pipe';
 import { environment } from '../../environments/environment';
 import { eventUtcOffset } from '../shared/event-data';
 import { TRACKS } from '../shared/tracks';
-import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
+import {
+  formChanged,
+  mergeDraft,
+  UnsavedChangesForm,
+  warnOnPageUnload,
+} from '../shared/unsaved-changes';
 import { SESSION_PLANNING_PATH } from './session-planning.component';
 
 @Component({
@@ -102,10 +107,14 @@ export class SessionEditComponent implements UnsavedChangesForm {
     return item && { ...item, adminNotes: this.adminNotes() };
   });
 
-  /** A copy, so form edits don't leak into the shared live data before saving. */
-  sessionData = computed<Session>(() => {
-    const item = this.original();
-    return item && { ...item };
+  /**
+   * Working copy for the form. Preserves unsaved edits when live RTDB updates arrive (e.g.,
+   * adding/removing speakers, async adminNotes loading, or another organizer editing), while
+   * picking up live changes on untouched fields.
+   */
+  sessionData = linkedSignal<Session | undefined, Session | undefined>({
+    source: this.original,
+    computation: (next, previous) => mergeDraft(previous?.source, previous?.value, next),
   });
 
   /** Set once saved or deleted, when leaving the page no longer loses anything. */

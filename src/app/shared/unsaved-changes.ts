@@ -20,16 +20,58 @@ export interface UnsavedChangesForm {
 const isEmpty = (value: unknown) =>
   value === undefined || value === null || value === '' || value === false;
 
+function fieldChanged(before: unknown, after: unknown): boolean {
+  return !(isEmpty(before) && isEmpty(after)) && JSON.stringify(before) !== JSON.stringify(after);
+}
+
 /**
  * Whether a form's working copy differs from the data it was copied from. Empty values all count as
  * unset, since clearing an input leaves "" and unticking a box leaves false where there was nothing.
  */
 export function formChanged(original: object = {}, edited: object = {}): boolean {
-  return [...new Set([...Object.keys(original), ...Object.keys(edited)])].some((field) => {
-    const before = original[field];
-    const after = edited[field];
-    return !(isEmpty(before) && isEmpty(after)) && JSON.stringify(before) !== JSON.stringify(after);
-  });
+  return [...new Set([...Object.keys(original), ...Object.keys(edited)])].some((field) =>
+    fieldChanged(original[field], edited[field]),
+  );
+}
+
+/**
+ * Merges a live update (`nextBase`) into a form's working copy (`currentDraft`) without wiping
+ * fields the user has edited since `previousBase`. Fields the user hasn't touched pick up the new
+ * values (such as asynchronously loaded notes, speakers added to a session, or uploaded photos).
+ * Switching to a different record (`$key` changes) starts a fresh copy.
+ */
+export function mergeDraft<T extends { $key?: string }>(
+  previousBase: T | undefined,
+  currentDraft: T | undefined,
+  nextBase: T | undefined,
+): T | undefined {
+  if (!nextBase) return undefined;
+  if (!previousBase || !currentDraft || previousBase.$key !== nextBase.$key) {
+    return { ...nextBase };
+  }
+  const merged: T = { ...nextBase };
+  for (const field of new Set([...Object.keys(previousBase), ...Object.keys(currentDraft)])) {
+    if (fieldChanged(previousBase[field], currentDraft[field])) {
+      merged[field] = currentDraft[field];
+    }
+  }
+  return merged;
+}
+
+/**
+ * Merges a live list of records into their working copies, matching each item by `$key` so saving
+ * or updating one record never wipes unsaved edits on the others.
+ */
+export function mergeDraftList<T extends { $key?: string }>(
+  previousBases: T[] | undefined,
+  currentDrafts: T[] | undefined,
+  nextBases: T[],
+): T[] {
+  const prevByKey = new Map((previousBases ?? []).map((item) => [item.$key, item]));
+  const draftByKey = new Map((currentDrafts ?? []).map((item) => [item.$key, item]));
+  return nextBases.map((next) =>
+    mergeDraft(prevByKey.get(next.$key), draftByKey.get(next.$key), next)!,
+  );
 }
 
 /**

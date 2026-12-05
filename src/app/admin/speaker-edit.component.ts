@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TextFieldModule } from '@angular/cdk/text-field';
@@ -18,7 +18,12 @@ import { slugify } from '../shared/slug';
 import { inviteLink, sendInviteEmail, sendSpeakerKit } from '../speaker-invite/invite-email';
 import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from '../speaker-invite/speaker-kit.component';
-import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
+import {
+  formChanged,
+  mergeDraft,
+  UnsavedChangesForm,
+  warnOnPageUnload,
+} from '../shared/unsaved-changes';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import { CopyButtonComponent } from './copy-button.component';
 
@@ -137,10 +142,14 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     return this.ds.speakers().find((item) => item.$key === params.get('id'));
   });
 
-  /** A copy, so form edits don't leak into the shared live data before saving. */
-  speakerData = computed<Speaker>(() => {
-    const item = this.original();
-    return item && { ...item };
+  /**
+   * Working copy for the form. Preserves unsaved edits when live RTDB updates arrive (e.g.,
+   * uploading/deleting photos in the gallery or another organizer editing), while picking up live
+   * changes on untouched fields.
+   */
+  speakerData = linkedSignal<Speaker | undefined, Speaker | undefined>({
+    source: this.original,
+    computation: (next, previous) => mergeDraft(previous?.source, previous?.value, next),
   });
 
   /** Set once saved or deleted, when leaving the page no longer loses anything. */
