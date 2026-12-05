@@ -116,8 +116,6 @@ export interface Settings {
   showSchedule?: boolean;
   /** Whether the site invites new sponsors (see DataService.showSponsor). On unless set to false. */
   showSponsor?: boolean;
-  /** Whether attendees can rate sessions (see DataService.showFeedback). */
-  showFeedback?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -179,12 +177,6 @@ export class DataService {
    * can't be read.
    */
   showSponsor = computed(() => this.settings().showSponsor !== false);
-
-  /**
-   * Whether attendees can rate sessions, which admins switch on from Site settings for the day of
-   * the event. Off while it's unset or can't be read.
-   */
-  showFeedback = computed(() => this.settings().showFeedback === true);
 
   /** Changes a site-wide switch for everyone right away. Admins only; the database rules check. */
   setSetting(key: keyof Settings, value: boolean) {

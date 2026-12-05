@@ -7,6 +7,8 @@ import { AuthService } from '../realtime-data/auth.service';
 import { MatButtonModule } from '@angular/material/button';
 import { StarBarComponent } from './star-bar.component';
 import { environment } from '../../environments/environment';
+import { reviewsOpen } from '../shared/session-feedback';
+import { tickingClock } from '../shared/server-clock';
 
 @Component({
   selector: 'app-user-feedback',
@@ -35,6 +37,11 @@ export class UserFeedbackComponent {
   auth = inject(AuthService);
 
   readonly session = input<Session>(undefined);
+
+  private now = tickingClock();
+  /** Reviews open by themselves when the session starts. */
+  open = computed(() => reviewsOpen(this.session(), this.now()));
+
   saved = signal(false);
   /** Why the last save failed, shown until one works. */
   error = signal('');

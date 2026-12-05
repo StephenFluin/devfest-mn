@@ -5,8 +5,8 @@ import { AuthService } from '../realtime-data/auth.service';
 import { DataService, Settings } from '../shared/data.service';
 
 /**
- * The site-wide switches admins flip without a deploy: announcing the schedule, and getting the
- * site ready for the day of the event. Also where non-admins land, to be told they aren't one yet.
+ * The site-wide switches admins flip without a deploy: announcing the schedule, and taking down
+ * the Sponsor link for the day of the event. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -85,34 +85,6 @@ import { DataService, Settings } from '../shared/data.service';
           (change)="set('showSponsor', $event, ds.showSponsor)"
         >
           Show the Sponsor link
-        </mat-slide-toggle>
-      </section>
-
-      <section class="card setting" aria-labelledby="feedback-heading">
-        <div>
-          <h3 id="feedback-heading">Session reviews</h3>
-          @if (ds.showFeedback()) {
-            <p>
-              <strong>Open.</strong> Signed-in attendees can rate each session and leave a comment
-              on its page.
-            </p>
-          } @else {
-            <p>
-              <strong>Closed.</strong> Session pages don't ask for ratings. Reviews already left are
-              kept.
-            </p>
-          }
-          <p class="muted">
-            Switch this on the morning of the event. Read what comes in under
-            <a routerLink="/admin/reports">Feedback</a> and
-            <a routerLink="/admin/session-report">Session scores</a>.
-          </p>
-        </div>
-        <mat-slide-toggle
-          [checked]="ds.showFeedback()"
-          (change)="set('showFeedback', $event, ds.showFeedback)"
-        >
-          Open session reviews
         </mat-slide-toggle>
       </section>
     } @else {

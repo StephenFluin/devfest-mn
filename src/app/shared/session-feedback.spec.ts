@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeFeedback } from './session-feedback';
+import { reviewsOpen, summarizeFeedback } from './session-feedback';
 
 describe('summarizeFeedback', () => {
   it('averages each rating over the attendees who gave it', () => {
@@ -54,5 +54,22 @@ describe('summarizeFeedback', () => {
     expect(summaries.get('keynote').reviews.map((review) => review.uid)).toEqual(['ada', 'bob']);
     expect(summaries.get('keynote').averages.speaker).toBe(4.5);
     expect(summaries.get('talk').averages.speaker).toBe(3);
+  });
+});
+
+describe('reviewsOpen', () => {
+  const talk = { startTime: '2026-12-05T10:00:00-06:00' };
+  const start = Date.parse(talk.startTime);
+
+  it('opens the moment the session starts and stays open', () => {
+    expect(reviewsOpen(talk, start - 1)).toBe(false);
+    expect(reviewsOpen(talk, start)).toBe(true);
+    expect(reviewsOpen(talk, start + 30 * 86_400_000)).toBe(true);
+  });
+
+  it('stays closed for a session with no usable start time', () => {
+    expect(reviewsOpen({}, start)).toBe(false);
+    expect(reviewsOpen({ startTime: 'soon' }, start)).toBe(false);
+    expect(reviewsOpen(undefined, start)).toBe(false);
   });
 });

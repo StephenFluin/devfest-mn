@@ -11,6 +11,8 @@ import { KeyValuePipe } from '@angular/common';
 import { AgendaService } from '../shared/agenda.service';
 import { calendarEvent, googleCalendarUrl, icsPath } from '../shared/calendar';
 import { sessionEnd } from '../shared/event-data';
+import { reviewsOpen } from '../shared/session-feedback';
+import { tickingClock } from '../shared/server-clock';
 
 @Component({
   selector: 'app-session-details',
@@ -205,6 +207,10 @@ export class SessionDetailsComponent {
   auth = inject(AuthService);
 
   readonly session = input<Session>(undefined);
+
+  private now = tickingClock();
+  /** Reviews open by themselves when the session starts. */
+  reviewsOpen = computed(() => reviewsOpen(this.session(), this.now()));
 
   /** Whether the session has a slot on the public schedule. Without one, it's shown without a room or time. */
   scheduled = computed(() => this.ds.showSchedule() && !!this.session()?.startTime);

@@ -1,4 +1,4 @@
-import { Feedback } from './data.service';
+import { Feedback, Session } from './data.service';
 
 /** The three star ratings an attendee can give a session, each 1 to 5. */
 export const RATINGS = ['speaker', 'content', 'recommendation'] as const;
@@ -62,4 +62,13 @@ export function summarizeFeedback(
     });
   }
   return summaries;
+}
+
+/**
+ * Whether attendees can review a session: from the moment it starts, with no end. A session with
+ * no start time can't be reviewed.
+ */
+export function reviewsOpen(session: Pick<Session, 'startTime'> | undefined, now: number) {
+  const start = session?.startTime ? Date.parse(session.startTime) : NaN;
+  return now >= start;
 }

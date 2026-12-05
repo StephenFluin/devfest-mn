@@ -80,7 +80,7 @@ We keep the same codebase every year but move to a new Firebase project.
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
 3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags (`showRegister`, `showVolunteer`, and so on). The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, and session reviews aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule and reviews start off and the Sponsor link starts on.
+   feature flags (`showRegister`, `showVolunteer`, and so on). The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule and the Sponsor link aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off and the Sponsor link starts on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -281,24 +281,24 @@ are, or while the setting is unset, the schedule stays hidden.
 
 ### Getting the site ready for the day of the event
 
-Two more switches on Site settings (`/admin/settings`) prepare the site for the day, also with no deploy:
+One more switch on Site settings (`/admin/settings`) prepares the site for the day, also with no deploy:
+**Show the Sponsor link**. Switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
+home page stops saying sponsorships are available, and `/sponsors` leaves the sitemap. Sponsors' logos stay on
+the home page, and the `/sponsors` page still opens for anyone with the address. It's on until someone switches
+it off. It's stored beside the schedule's switch, at `devfest<year>/settings/showSponsor`, so it needs the same
+database rules deployed.
 
-- **Show the Sponsor link**: switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
-  home page stops saying sponsorships are available, and `/sponsors` leaves the sitemap. Sponsors' logos stay on
-  the home page, and the `/sponsors` page still opens for anyone with the address. It's on until someone
-  switches it off.
-- **Open session reviews**: switch it on the morning of the event. Signed-in attendees can then give each
-  session up to three star ratings (speaker, content, and whether they'd recommend it) and a comment, from the
-  session's page. It's off until someone switches it on, and switching it back off keeps the reviews already
-  left.
+Two things happen by themselves, with nothing to switch:
+
+- **Session reviews** open for each session the moment it starts (by its start time, so a session with no time
+  can't be reviewed) and stay open. Signed-in attendees can then give up to three star ratings (speaker,
+  content, and whether they'd recommend it) and a comment, from the session's page.
+- **Venue, parking, and survey details** on the home page show by date, from the day before the event to a few
+  days after (`src/app/shared/day-of.ts`).
 
 Read reviews in the admin under **Feedback** (`/admin/reports`: every rating and comment, by session) and
 **Session scores** (`/admin/session-report`: sessions ranked by their averages). A rating an attendee skipped or
 cleared is left out of that average rather than counted as zero.
-
-The switches are stored beside the schedule's, at `devfest<year>/settings/showSponsor` and `showFeedback`, so
-they need the same database rules deployed. Venue, parking, and survey details on the home page aren't a
-switch: they show by date, from the day before the event to a few days after (`src/app/shared/day-of.ts`).
 
 ### Managing sponsors
 
