@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { DataService, Session, spansSchedule } from '../shared/data.service';
@@ -9,43 +9,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { ScheduleGridComponent } from './schedule-grid.component';
 import { OurMeta } from '../our-meta.service';
 import { conferenceEvent, scheduledSessionEvents } from '../shared/event-data';
-import { UntypedJson } from '../shared/untyped-json';
-
-export interface Schedule {
-  startTimes: string[];
-  /** Start time → room (or "all") → session, or 'placeholder' for an empty slot. */
-  gridData: UntypedJson;
-  rooms: string[];
-}
+import { TALK_TRACKS, type TalkTrack } from '../shared/tracks';
+import { filterScheduleByTrack, type Schedule } from './schedule-filter';
 
 @Component({
   templateUrl: './schedule.component.html',
-  styles: `
-    .unpublished {
-      max-width: 800px;
-      margin: 40px auto;
-      text-align: left;
-    }
-    .unpublished ul {
-      list-style: none;
-      padding: 0;
-    }
-    .unpublished li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 16px;
-      padding: 12px 0;
-      border-top: 1px solid var(--color-border-soft);
-    }
-    .unpublished .session {
-      flex: 1;
-      min-width: 240px;
-    }
-    .unpublished .muted {
-      color: var(--color-text-muted);
-    }
-  `,
+  styleUrl: './schedule.component.css',
   imports: [ScheduleGridComponent, MatButtonModule, RouterLink],
 })
 export class ScheduleComponent {
@@ -56,6 +25,10 @@ export class ScheduleComponent {
   router = inject(Router);
 
   showAgenda = signal(false);
+  readonly filterOptions = [{ name: null, label: 'All' }, ...TALK_TRACKS];
+  readonly selectedTrack = signal<TalkTrack | null>(null);
+  private readonly scheduleResults = viewChild.required<ElementRef<HTMLElement>>('scheduleResults');
+  private filterAnimation?: Animation;
   /** Admins also see unpublished sessions, so they can lay out the schedule before publishing. */
   allSessions = computed(() =>
     this.buildGrid(
@@ -65,7 +38,29 @@ export class ScheduleComponent {
     ),
   );
   populatedAgenda = computed(() => this.filterToMyAgenda(this.allSessions(), this.agenda.keys()));
-  data = computed(() => (this.showAgenda() ? this.populatedAgenda() : this.allSessions()));
+  readonly filtered = computed(() => {
+    const track = this.selectedTrack();
+    return track ? filterScheduleByTrack(this.allSessions(), track) : null;
+  });
+  data = computed(() =>
+    this.showAgenda() ? this.populatedAgenda() : (this.filtered()?.schedule ?? this.allSessions()),
+  );
+
+  selectTrack(track: TalkTrack | null) {
+    if (track === this.selectedTrack()) return;
+
+    this.selectedTrack.set(track);
+    this.filterAnimation?.cancel();
+    if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      this.filterAnimation = this.scheduleResults().nativeElement.animate(
+        [
+          { opacity: 0.65, transform: 'translateY(5px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' },
+      );
+    }
+  }
 
   /**
    * For admins: every session the public schedule doesn't show. That's unpublished ones, and

@@ -24,7 +24,9 @@
               @for (room of data().rooms; track room) {
                 @if (data().gridData[time][room] && data().gridData[time][room].title) {
                   <td
-                    [rowSpan]="data().gridData[time][room].blocks"
+                    [rowSpan]="
+                      data().rowSpans?.[time]?.[room] ?? data().gridData[time][room].blocks
+                    "
                     class="{{ data().gridData[time][room].track }} session"
                     [routerLink]="[
                       data().gridData[time][room].$key,
@@ -55,6 +57,11 @@
                           /></a>
                         }
                       </div>
+                      @if (filterTrack() && data().gridData[time][room].track !== filterTrack()) {
+                        <small class="primary-track"
+                          >Primary track · {{ data().gridData[time][room].track }}</small
+                        >
+                      }
                       @for (
                         speaker of $any(data().gridData[time][room].speakers | keyvalue);
                         track speaker
@@ -70,6 +77,9 @@
                       </div>
                     }
                   </td>
+                }
+                @if (data().gridData[time][room] === null) {
+                  <td></td>
                 }
                 @if (data().gridData[time][room] === 'placeholder') {
                   <td>
@@ -144,7 +154,7 @@
           <!-- Show one event spanning all rooms -->
           @if (!data().gridData[time].all) {
             @for (room of data().rooms; track room) {
-              @if (data().gridData[time][room]) {
+              @if (data().gridData[time][room]?.title) {
                 <a
                   class="{{ data().gridData[time][room].track }} session"
                   [routerLink]="[
@@ -168,6 +178,11 @@
                       /></a>
                     }
                   </div>
+                  @if (filterTrack() && data().gridData[time][room].track !== filterTrack()) {
+                    <small class="primary-track"
+                      >Primary track · {{ data().gridData[time][room].track }}</small
+                    >
+                  }
                   <div>{{ data().gridData[time][room].room }}</div>
                   @for (
                     speaker of $any(data().gridData[time][room].speakers | keyvalue);
