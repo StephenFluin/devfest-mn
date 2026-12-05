@@ -1,4 +1,5 @@
 import { Feedback, Session } from './data.service';
+import { withOffset } from './event-data';
 
 /** The three star ratings an attendee can give a session, each 1 to 5. */
 export const RATINGS = ['speaker', 'content', 'recommendation'] as const;
@@ -73,7 +74,7 @@ export function reviewsOpen(
   session: Pick<Session, 'startTime' | 'speakers'> | undefined,
   now: number,
 ) {
-  const start = session?.startTime ? Date.parse(session.startTime) : NaN;
+  const start = session?.startTime ? Date.parse(withOffset(session.startTime)) : NaN;
   const hasSpeakers = Object.values(session?.speakers ?? {}).some((speaker) => !!speaker);
   return hasSpeakers && now >= start;
 }

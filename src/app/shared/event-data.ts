@@ -26,6 +26,34 @@ export const withOffset = (time: string) =>
     ? time
     : `${time.length === 16 ? `${time}:00` : time}${eventUtcOffset}`;
 
+const minnesotaTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/**
+ * Formats an ISO 8601 datetime string (with or without a timezone offset) or a Date as a friendly
+ * time in Minneapolis time, e.g. "9 AM" or "1:40 PM". Consistent across all browser timezones,
+ * DST transitions, and SSR hydration.
+ */
+export function formatMinnesotaTime(value: string | Date | null | undefined): string {
+  if (value == null || value === '') return '';
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(/^\d{4}-\d{2}-\d{2}T/.test(value.trim()) ? withOffset(value.trim()) : value);
+  if (!Number.isNaN(date.getTime())) {
+    const parts = minnesotaTime.formatToParts(date);
+    const hour = parts.find((part) => part.type === 'hour')?.value ?? '';
+    const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
+    const dayPeriod = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
+    return minute === '00' ? `${hour} ${dayPeriod}` : `${hour}:${minute} ${dayPeriod}`;
+  }
+  return String(value).toLowerCase().includes('am') ? 'AM' : 'PM';
+}
+
 /** A moment as Minneapolis time on the event date, e.g. "2026-12-05T10:00:00-06:00". */
 const inEventZone = (date: Date) => {
   const [hours, minutes] = eventUtcOffset.split(':').map(Number);
