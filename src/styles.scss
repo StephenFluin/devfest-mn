@@ -798,6 +798,29 @@ button.button.warn {
   color: var(--color-heading);
 }
 
+/*
+ * The name's link covers the whole card, so the photo, company and empty space all go to the
+ * speaker's page too. The speaker's own links and the edit link sit above it and keep their own
+ * targets. The card shows the link's hover and keyboard focus.
+ */
+.speaker-card .speaker-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.speaker-card .speaker-name:focus-visible {
+  outline: none;
+}
+.speaker-card:has(.speaker-name:hover) {
+  border-color: var(--color-heading);
+  background-color: var(--color-surface-strong);
+}
+.speaker-card:has(.speaker-name:focus-visible) {
+  outline: 2px solid var(--color-heading);
+  outline-offset: 2px;
+}
+
 .speaker-card .speaker-company {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -815,6 +838,8 @@ button.button.warn {
   list-style: none;
 }
 .speaker-card .speaker-links a {
+  position: relative;
+  z-index: 1;
   color: var(--color-text-muted);
 }
 .speaker-card .speaker-links a:hover {
@@ -840,6 +865,7 @@ button.button.warn {
 
 .speaker-edit {
   position: absolute;
+  z-index: 1;
   top: 8px;
   right: 8px;
   display: flex;
