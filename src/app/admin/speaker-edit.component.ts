@@ -100,6 +100,11 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
   private params = toSignal(this.route.paramMap, { requireSync: true });
 
   sessionStatus = signal('');
+  creatingSession = signal(false);
+  saving = signal(false);
+  deleting = signal(false);
+  saveError = signal('');
+  busy = computed(() => this.saving() || this.deleting());
 
   /** Sessions this speaker isn't on yet, by title, for Add to Existing Session. */
   otherSessions(speakerKey: string) {
@@ -124,9 +129,19 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
 
   /** A new unpublished session with this speaker on it, opened in the session editor. */
   async createSession(speaker: Speaker) {
-    const session = this.ds.addPlaceholderSession(speaker.name ?? 'New speaker', speaker.$key);
-    await session;
-    this.router.navigate(['/admin/sessions', session.key, 'edit']);
+    if (this.creatingSession()) return;
+    this.creatingSession.set(true);
+    this.sessionStatus.set('');
+    try {
+      const session = this.ds.addPlaceholderSession(speaker.name ?? 'New speaker', speaker.$key);
+      await session;
+      await this.router.navigate(['/admin/sessions', session.key, 'edit']);
+    } catch (err) {
+      console.error('Error creating session', err);
+      this.sessionStatus.set(`Couldn't create the session: ${err.message ?? err}`);
+    } finally {
+      this.creatingSession.set(false);
+    }
   }
 
   private original = computed<Speaker | undefined>(() => {
@@ -241,25 +256,53 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     }
   }
 
-  async save(speaker: Speaker, event: Event) {
-    event.preventDefault();
-    if (this.inviteEdit() || this.inviteBusy()) return;
-    this.finished = true;
-    speaker.bluesky = blueskyHandle(speaker.bluesky);
-    speaker.mastodon = mastodonAddress(speaker.mastodon);
-    const saved = this.ds.save('speakers', speaker);
-    this.router.navigate(['/', 'speakers']);
-    if (!speaker.promoCode && speaker.name?.trim()) {
-      await saved;
-      await this.ds.ensureSpeakerPromoCode(speaker.$key ?? saved.key);
+  onPhotoDeleted(speaker: Speaker, url: string) {
+    if (speaker.imageUrl === url) {
+      speaker.imageUrl = undefined;
     }
   }
 
-  delete(speaker) {
-    if (confirm(`Delete ${speaker.name || 'this speaker'}? This can't be undone.`)) {
+  async save(speaker: Speaker, event: Event) {
+    event.preventDefault();
+    if (this.busy() || this.inviteEdit() || this.inviteBusy()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    try {
+      speaker.bluesky = blueskyHandle(speaker.bluesky);
+      speaker.mastodon = mastodonAddress(speaker.mastodon);
+      const saved = this.ds.save('speakers', speaker);
+      await saved;
+      if (!speaker.promoCode && speaker.name?.trim()) {
+        await this.ds.ensureSpeakerPromoCode(speaker.$key ?? saved.key);
+      }
       this.finished = true;
-      this.ds.delete('speakers', speaker);
-      this.router.navigate(['/', 'speakers']);
+      await this.router.navigate(['/', 'speakers']);
+    } catch (err) {
+      console.error('Error saving speaker', err);
+      this.saveError.set(`Couldn't save the speaker: ${err.message ?? err}`);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async delete(speaker: Speaker) {
+    if (
+      this.busy() ||
+      !confirm(`Delete ${speaker.name || 'this speaker'}? This can't be undone.`)
+    ) {
+      return;
+    }
+    this.deleting.set(true);
+    this.saveError.set('');
+    try {
+      await this.ds.delete('speakers', speaker);
+      this.finished = true;
+      await this.router.navigate(['/', 'speakers']);
+    } catch (err) {
+      console.error('Error deleting speaker', err);
+      this.saveError.set(`Couldn't delete the speaker: ${err.message ?? err}`);
+    } finally {
+      this.deleting.set(false);
     }
   }
 }
