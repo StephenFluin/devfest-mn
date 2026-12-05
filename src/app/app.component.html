@@ -12,7 +12,7 @@
     >
     <span style="flex-grow: 1"></span>
     <div id="header-menu" role="navigation">
-      @if (environment.showRegister) {
+      @if (ticketsOnSale()) {
         <a
           id="global-ticket-button"
           href="/tickets"

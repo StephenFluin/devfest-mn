@@ -5,7 +5,7 @@
     <p class="lede">
       {{ environment.eventDateDisplay }} at {{ environment.venueName }}, Minneapolis.
     </p>
-    @if (environment.showRegister) {
+    @if (ticketsOnSale()) {
       <a class="button" routerLink="/tickets">Get tickets</a>
     }
   </header>

@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { ticketSalesEnd } from '../shared/event-data';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 
 @Component({
@@ -9,25 +10,38 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
   host: { ngSkipHydration: 'true' },
   template: `
     <section>
-      <h2>Buy Tickets</h2>
-      <p class="ticket-summary">
-        <strong>DevFestMN {{ environment.year }}</strong> · {{ environment.eventDateDisplay }} ·
-        {{ environment.venueName }}, Minneapolis
-      </p>
-      <ul class="ticket-includes">
-        <li>Every talk and hands-on workshop, across two tracks</li>
-        <li>Catered lunch</li>
-        <li>A day with the Twin Cities developer community</li>
-      </ul>
-      <app-ticket-embed></app-ticket-embed>
-      <p class="ticket-links">
-        <a routerLink="/speakers">See the speakers and talks</a> ·
-        <a routerLink="/refunds">Refund policy</a> ·
-        <a routerLink="/conduct">Code of conduct</a>
-        @if (environment.showVolunteer) {
-          · <a [href]="environment.showVolunteer">Volunteer for a free ticket</a>
-        }
-      </p>
+      @if (onSale) {
+        <h2>Buy Tickets</h2>
+        <p class="ticket-summary">
+          <strong>DevFestMN {{ environment.year }}</strong> · {{ environment.eventDateDisplay }} ·
+          {{ environment.venueName }}, Minneapolis
+        </p>
+        <ul class="ticket-includes">
+          <li>Every talk and hands-on workshop, across two tracks</li>
+          <li>Catered lunch</li>
+          <li>A day with the Twin Cities developer community</li>
+        </ul>
+        <app-ticket-embed></app-ticket-embed>
+        <p class="ticket-links">
+          <a routerLink="/speakers">See the speakers and talks</a> ·
+          <a routerLink="/refunds">Refund policy</a> ·
+          <a routerLink="/conduct">Code of conduct</a>
+          @if (environment.showVolunteer) {
+            · <a [href]="environment.showVolunteer">Volunteer for a free ticket</a>
+          }
+        </p>
+      } @else {
+        <h2>DevFestMN {{ environment.year }} Has Wrapped Up</h2>
+        <p>
+          Thanks to everyone who came out on {{ environment.eventDateDisplay }}! Tickets are no
+          longer on sale.
+        </p>
+        <p class="ticket-links">
+          <a routerLink="/speakers">See this year's speakers and talks</a> ·
+          <a routerLink="/gallery">Photos from past years</a> ·
+          <a [href]="'mailto:' + environment.contactEmail">Get in touch</a>
+        </p>
+      }
     </section>
   `,
   styles: `
@@ -56,4 +70,9 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 })
 export class TicketsComponent {
   environment = environment;
+  /**
+   * Whether the event is still ahead, through the end of the event day. Rendered only in the
+   * browser (see app.routes.server.ts), so its own clock decides.
+   */
+  readonly onSale = Date.now() <= ticketSalesEnd.getTime();
 }

@@ -36,12 +36,12 @@
     </div>
 
     <!-- Call to Action Buttons -->
-    @if (cfp() === 'open' || environment.showRegister || speakers().length) {
+    @if (cfp() === 'open' || ticketsOnSale() || speakers().length) {
       <div class="cta-block hero-cta">
         @if (cfp() === 'open') {
           <a routerLink="/speaker-cfp" class="cta all-caps">Submit a Session</a>
         }
-        @if (environment.showRegister) {
+        @if (ticketsOnSale()) {
           <a href="#tickets" class="cta all-caps">Get Tickets</a>
         }
         @if (speakers().length) {
@@ -211,7 +211,7 @@
             </li>
           }
         </ul>
-        @if (environment.showRegister) {
+        @if (ticketsOnSale()) {
           <div class="cta-block">
             <a href="#tickets" class="cta all-caps">Get Your Ticket</a>
           </div>
@@ -257,7 +257,7 @@
         @if (cfp() === 'open') {
           <a routerLink="/speaker-cfp" class="cta all-caps">Speak</a>
         }
-        @if (environment.showRegister) {
+        @if (ticketsOnSale()) {
           <a routerLink="/tickets" class="cta all-caps">Register</a>
         }
         @if (environment.showVolunteer) {
@@ -355,7 +355,7 @@
     </div>
   </section>
 
-  @if (environment.showRegister) {
+  @if (ticketsOnSale()) {
     <section id="tickets">
       <div>
         <h2>Tickets</h2>

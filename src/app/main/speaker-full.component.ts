@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { storedHtml } from '../shared/markdown';
 
 import { environment } from '../../environments/environment';
+import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { ADirective } from '../a.directive';
 import { OurMeta } from '../our-meta.service';
 import { AuthService } from '../realtime-data/auth.service';
@@ -24,6 +25,7 @@ export class SpeakerFullComponent {
   auth = inject(AuthService);
   private ds = inject(DataService);
   environment = environment;
+  ticketsOnSale = ticketsOnSale();
   slugify = slugify;
   summarize = summarize;
 
