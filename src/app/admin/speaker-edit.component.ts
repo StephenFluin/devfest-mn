@@ -19,6 +19,7 @@ import { inviteLink, sendInviteEmail, sendSpeakerKit } from '../speaker-invite/i
 import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from '../speaker-invite/speaker-kit.component';
 import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
+import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import { CopyButtonComponent } from './copy-button.component';
 
 @Component({
@@ -51,6 +52,10 @@ import { CopyButtonComponent } from './copy-button.component';
       border-radius: 50%;
       object-fit: cover;
       font: var(--mat-sys-display-medium);
+    }
+    /* Clear of the hints under the links above it. */
+    .photo-url {
+      margin-top: 24px;
     }
     .share {
       display: flex;
@@ -240,6 +245,8 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     event.preventDefault();
     if (this.inviteEdit() || this.inviteBusy()) return;
     this.finished = true;
+    speaker.bluesky = blueskyHandle(speaker.bluesky);
+    speaker.mastodon = mastodonAddress(speaker.mastodon);
     const saved = this.ds.save('speakers', speaker);
     this.router.navigate(['/', 'speakers']);
     if (!speaker.promoCode && speaker.name?.trim()) {
