@@ -61,7 +61,11 @@ export class SessionViewComponent {
           session,
           this.ds.publishedSchedule(),
           (key) => this.ds.speaker(key),
-          { showSchedule: this.ds.showSchedule(), standalone: true },
+          {
+            showSchedule: this.ds.showSchedule(),
+            travelMinutes: this.ds.travelMinutes(),
+            standalone: true,
+          },
         );
         if (event) {
           meta.setStructuredData({ '@context': 'https://schema.org', ...event });

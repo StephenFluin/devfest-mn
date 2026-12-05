@@ -17,6 +17,7 @@ import { googleAccessToken } from './google-credentials';
 import { randomUUID } from 'node:crypto';
 import { INVITE_TOKEN, inviteEmail, speakerKitEmail } from './app/speaker-invite/invite-email';
 import { calendarEvent, conferenceCalendarEvent, icsFile } from './app/shared/calendar';
+import { travelMinutes } from './app/shared/event-data';
 import { withRenderedMarkdown } from './app/shared/markdown';
 import { cfpStateAt } from './app/shared/cfp-deadline';
 import type { Session, Settings, SpeakerInvite } from './app/shared/data.service';
@@ -85,11 +86,6 @@ async function siteSettings(): Promise<Settings> {
     console.error('Error reading settings:', error);
     return {};
   }
-}
-
-/** Whether an admin has announced the schedule. Not announced if the setting can't be read. */
-async function scheduleAnnounced(): Promise<boolean> {
-  return (await siteSettings()).showSchedule === true;
 }
 
 async function sitemapEntries(): Promise<SitemapEntry[]> {
@@ -293,7 +289,10 @@ app.get('/calendar/:file', async (req, res) => {
       .map(([$key, session]) => ({ ...session, $key }))
       .filter((session) => session.published);
     const session = schedule.find((item) => item.$key === key);
-    const event = session && calendarEvent(session, schedule, await scheduleAnnounced());
+    const settings = await siteSettings();
+    const event =
+      session &&
+      calendarEvent(session, schedule, settings.showSchedule === true, travelMinutes(settings));
     if (!event) {
       res.status(404).end();
       return;

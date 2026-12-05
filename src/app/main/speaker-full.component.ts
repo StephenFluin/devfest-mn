@@ -69,6 +69,7 @@ export class SpeakerFullComponent {
         .map((session) =>
           sessionEvent(session, this.ds.publishedSchedule(), (key) => this.ds.speaker(key), {
             showSchedule: this.ds.showSchedule(),
+            travelMinutes: this.ds.travelMinutes(),
             standalone: true,
           }),
         )
