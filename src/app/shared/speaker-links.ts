@@ -16,7 +16,7 @@ export interface SpeakerLink {
 export function blueskyHandle(typed: string | null | undefined): string | undefined {
   const handle = (typed ?? '')
     .trim()
-    .replace(/^https?:\/\/(www\.)?bsky\.app\/profile\//i, '')
+    .replace(/^(https?:\/\/)?(www\.)?bsky\.app\/profile\//i, '')
     .replace(/^@/, '')
     .replace(/\/+$/, '');
   return handle || undefined;
@@ -45,8 +45,21 @@ function blueskyUrl(stored: string | undefined) {
 }
 
 function mastodonUrl(stored: string | undefined) {
-  const match = /^@([\w.-]+)@([a-z0-9.-]+)$/i.exec(mastodonAddress(stored) ?? '');
+  const match = /^@([\w.-]+)@([a-z0-9-]+(\.[a-z0-9-]+)+)$/i.exec(mastodonAddress(stored) ?? '');
   return match ? `https://${match[2]}/@${match[1]}` : undefined;
+}
+
+/**
+ * A Twitter/X handle without the @, from that, "@handle" or a profile address. Anything that isn't
+ * a handle (a name with spaces, some other address) isn't linked.
+ */
+function twitterHandle(stored: string | undefined) {
+  const handle = (stored ?? '')
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?(twitter|x)\.com\//i, '')
+    .replace(/^@/, '')
+    .replace(/[/?#].*$/, '');
+  return /^\w{1,15}$/.test(handle) ? handle : undefined;
 }
 
 /** A website or profile address someone typed, if it's a web address. */
@@ -58,7 +71,7 @@ function webUrl(stored: string | undefined) {
 /** The speaker's links, for the ones they've supplied, in the order profiles show them. */
 export function speakerLinks(speaker: Speaker | undefined): SpeakerLink[] {
   if (!speaker) return [];
-  const twitter = speaker.twitter?.trim().replace(/^@/, '');
+  const twitter = twitterHandle(speaker.twitter);
   const candidates: (SpeakerLink | { url: undefined })[] = [
     { network: 'X', label: `@${twitter}`, url: twitter ? `https://x.com/${twitter}` : undefined },
     { network: 'LinkedIn', label: 'LinkedIn', url: webUrl(speaker.linkedin) },

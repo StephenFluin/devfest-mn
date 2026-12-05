@@ -8,6 +8,7 @@ describe('blueskyHandle', () => {
 
   it('takes a profile address', () => {
     expect(blueskyHandle('https://bsky.app/profile/you.example.com/')).toBe('you.example.com');
+    expect(blueskyHandle('bsky.app/profile/you.bsky.social')).toBe('you.bsky.social');
   });
 
   it('is empty for nothing', () => {
@@ -72,5 +73,14 @@ describe('speakerLinks', () => {
         mastodon: 'ada',
       }),
     ).toEqual([]);
+    expect(speakerLinks({ twitter: 'Ada Lovelace', mastodon: '@ada@localhost' })).toEqual([]);
+  });
+
+  it('links a Twitter handle however it was typed', () => {
+    for (const typed of ['ada', '@ada', 'https://twitter.com/ada', 'x.com/ada?lang=en']) {
+      expect(speakerLinks({ twitter: typed })).toEqual([
+        { network: 'X', label: '@ada', url: 'https://x.com/ada' },
+      ]);
+    }
   });
 });
