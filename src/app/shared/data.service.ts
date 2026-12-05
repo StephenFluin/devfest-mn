@@ -18,6 +18,7 @@ import { AuthService } from '../realtime-data/auth.service';
 import { createSpeakerPromoCode } from '../speaker-invite/invite-email';
 import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
 import type { EditLogEntry, EditLogPath } from './edit-log';
+import { formatMinnesotaTime } from './event-data';
 import { withRenderedMarkdown } from './markdown';
 
 export interface Session {
@@ -259,32 +260,11 @@ export class DataService {
   }
 
   /**
-   * Takes in an ISO 8601 datetime string
-   * returns a friendly time e.g. "8 PM" in Minnesota Time
+   * Takes in an ISO 8601 datetime string or Date and returns a friendly time e.g. "8 PM" in
+   * Minnesota time.
    */
-  customDateFormatter(isoDateTime) {
-    const dateTime = new Date(isoDateTime);
-    if (dateTime.toString() != 'Invalid Date') {
-      //Check if is actually a DATE.... otherwise look for AMPM
-      let time = dateTime.getHours();
-      const min = dateTime.getMinutes();
-      time -= 6 - dateTime.getTimezoneOffset() / 60;
-      const indicator = time >= 12 && time < 24 ? 'PM' : 'AM';
-      if (time > 12) {
-        time -= 12;
-      }
-      if (min == 0) {
-        return `${time} ${indicator}`;
-      } else {
-        return `${time}:${String(min).padStart(2, '0')} ${indicator}`;
-      }
-    } else {
-      if (isoDateTime.toString().toLowerCase().indexOf('am') == -1) {
-        return 'PM';
-      } else {
-        return 'AM';
-      }
-    }
+  customDateFormatter(isoDateTime: string | Date | null | undefined): string {
+    return formatMinnesotaTime(isoDateTime);
   }
 
   /**

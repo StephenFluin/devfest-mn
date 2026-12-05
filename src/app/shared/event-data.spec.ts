@@ -4,6 +4,7 @@ import {
   centralUtcOffset,
   EVENT_ID,
   eventUtcOffset,
+  formatMinnesotaTime,
   scheduledSessionEvents,
   sessionEnd,
   sessionEvent,
@@ -29,6 +30,42 @@ describe('withOffset', () => {
 
   it('adds the seconds a date needs before its offset', () => {
     expect(withOffset('2026-12-05T13:40')).toBe(`2026-12-05T13:40:00${eventUtcOffset}`);
+  });
+});
+
+describe('formatMinnesotaTime', () => {
+  it('formats on-the-hour and off-the-hour times in Minneapolis time', () => {
+    expect(formatMinnesotaTime('2026-12-05T09:00:00-06:00')).toBe('9 AM');
+    expect(formatMinnesotaTime('2026-12-05T09:15:00-06:00')).toBe('9:15 AM');
+    expect(formatMinnesotaTime('2026-12-05T12:00:00-06:00')).toBe('12 PM');
+    expect(formatMinnesotaTime('2026-12-05T13:40:00-06:00')).toBe('1:40 PM');
+    expect(formatMinnesotaTime('2026-12-05T19:00:00-06:00')).toBe('7 PM');
+  });
+
+  it('handles midnight properly instead of outputting 0 AM', () => {
+    expect(formatMinnesotaTime('2026-12-05T00:00:00-06:00')).toBe('12 AM');
+    expect(formatMinnesotaTime('2026-12-05T00:05:00-06:00')).toBe('12:05 AM');
+  });
+
+  it('handles UTC timestamps across winter (CST) and summer (CDT) DST', () => {
+    // 15:00Z in December is 9 AM CST (-06:00)
+    expect(formatMinnesotaTime('2026-12-05T15:00:00Z')).toBe('9 AM');
+    // 14:00Z in July is 9 AM CDT (-05:00)
+    expect(formatMinnesotaTime('2026-07-15T14:00:00Z')).toBe('9 AM');
+    expect(formatMinnesotaTime(new Date('2026-07-15T18:30:00Z'))).toBe('1:30 PM');
+  });
+
+  it('interprets zoneless ISO strings in Minneapolis time', () => {
+    expect(formatMinnesotaTime(`${environment.eventDate}T09:00`)).toBe('9 AM');
+    expect(formatMinnesotaTime(`${environment.eventDate}T13:40:00`)).toBe('1:40 PM');
+  });
+
+  it('handles empty, nullish, and legacy non-ISO inputs safely', () => {
+    expect(formatMinnesotaTime(undefined)).toBe('');
+    expect(formatMinnesotaTime(null)).toBe('');
+    expect(formatMinnesotaTime('')).toBe('');
+    expect(formatMinnesotaTime('Morning AM')).toBe('AM');
+    expect(formatMinnesotaTime('Afternoon')).toBe('PM');
   });
 });
 
