@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   inject,
+  linkedSignal,
   PLATFORM_ID,
   resource,
   signal,
@@ -18,7 +19,12 @@ import { DataService, Speaker, SpeakerInvite } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from './speaker-kit.component';
 import { SpeakerSessionsComponent } from './speaker-sessions.component';
-import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
+import {
+  formChanged,
+  mergeDraft,
+  UnsavedChangesForm,
+  warnOnPageUnload,
+} from '../shared/unsaved-changes';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 
 /** Fields a speaker may edit on their own profile. Publishing stays with the organizers. */
@@ -236,10 +242,13 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
     this.access.hasValue() ? this.ds.speaker(this.access.value()) : undefined,
   );
 
-  /** A copy, so form edits don't leak into the shared live data before saving. */
-  speaker = computed<Speaker | undefined>(() => {
-    const item = this.original();
-    return item && { ...item };
+  /**
+   * Working copy for the form. Preserves unsaved edits (including a freshly uploaded photo) when
+   * live RTDB updates arrive, while picking up live changes on untouched fields (e.g., published).
+   */
+  speaker = linkedSignal<Speaker | undefined, Speaker | undefined>({
+    source: this.original,
+    computation: (next, previous) => mergeDraft(previous?.source, previous?.value, next),
   });
 
   private sessionForms = viewChild(SpeakerSessionsComponent);
@@ -301,6 +310,8 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
       changes.twitter = changes.twitter?.replace(/^@/, '') || undefined;
       changes.bluesky = blueskyHandle(changes.bluesky);
       changes.mastodon = mastodonAddress(changes.mastodon);
+      // Sync normalized values onto the working copy so it matches the saved record when RTDB echoes.
+      Object.assign(speaker, changes);
       await this.ds.save('speakers', changes);
       this.status.set('Saved. Thanks!');
     } catch (err) {
