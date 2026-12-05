@@ -139,7 +139,7 @@
     <!-- OR show the long schedule list -->
     <div class="schedule small" [style.display]="forceMobile() ? 'block' : ''">
       @for (time of data().startTimes; track time) {
-        <div>
+        <div [attr.data-time]="time">
           <div class="time">{{ ds.customDateFormatter(time) }}</div>
           <!-- Show one event spanning all rooms -->
           @if (!data().gridData[time].all) {

@@ -1325,6 +1325,10 @@ button.button.warn {
   margin-top: 16px;
   padding: 5px;
 }
+/* When the schedule scrolls to the sessions happening now, keep the time clear of the fixed header. */
+.schedule.small [data-time] {
+  scroll-margin-top: 80px;
+}
 
 .schedule .session .title {
   font-size: 1.2em;

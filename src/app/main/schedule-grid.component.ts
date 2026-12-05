@@ -1,8 +1,19 @@
-import { Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 import { DataService } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
 import { GetSpeakerPipe } from '../shared/get-speaker.pipe';
 import { slugify } from '../shared/slug';
+import { currentSlot } from '../shared/current-slot';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { JsonPipe, KeyValuePipe } from '@angular/common';
@@ -17,6 +28,8 @@ export class ScheduleGridComponent {
   slugify = slugify;
   ds = inject(DataService);
   auth = inject(AuthService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private document = inject(DOCUMENT);
 
   readonly data = input(undefined);
   readonly forceMobile = input<boolean>(undefined);
@@ -36,4 +49,38 @@ export class ScheduleGridComponent {
     const other = [...used].some((name) => !TRACKS.some((track) => track.name === name));
     return other ? [...known, { name: '', label: 'Other' }] : known;
   });
+
+  constructor() {
+    // On the event day, open the schedule at the sessions happening now, once they've loaded...
+    let scrolledOnLoad = false;
+    afterRenderEffect(() => {
+      if (scrolledOnLoad || !this.data()?.startTimes?.length) return;
+      scrolledOnLoad = true;
+      this.scrollToNow('instant');
+    });
+
+    // ...and again whenever someone comes back to the tab, since phones often reopen it at the top.
+    const onVisible = () => {
+      if (this.document.visibilityState === 'visible') this.scrollToNow('smooth');
+    };
+    afterNextRender(() => this.document.addEventListener('visibilitychange', onVisible));
+    inject(DestroyRef).onDestroy(() =>
+      this.document.removeEventListener('visibilitychange', onVisible),
+    );
+  }
+
+  /**
+   * Scrolls to the time slot happening now, in the phone-sized list only: the desktop grid fits the
+   * whole day on screen.
+   */
+  private scrollToNow(behavior: ScrollBehavior) {
+    const time = currentSlot(this.data()?.startTimes ?? []);
+    if (!time) return;
+    const slot = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>('.schedule.small [data-time]'),
+    ).find((element) => element.dataset['time'] === time);
+    // Not rendered when the list is hidden, as it is on wide screens.
+    if (!slot?.getClientRects().length) return;
+    slot.scrollIntoView({ behavior, block: 'start' });
+  }
 }
