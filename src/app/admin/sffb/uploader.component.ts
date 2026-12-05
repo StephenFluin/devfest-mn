@@ -3,6 +3,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { ref as dbRef, push, remove } from 'firebase/database';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { DATABASE, FIREBASE_APP, listResource } from '../../realtime-data/firebase';
+import {
+  ALLOWED_PHOTO_TYPES,
+  resolveDownloadUrls,
+  ResolvedPhoto,
+  storageErrorMessage,
+  uniquePhotoName,
+  validatePhotoFile,
+} from './photo-upload';
 
 export interface Image {
   path: string;
@@ -17,7 +25,7 @@ export interface Image {
       <label class="upload" [class.busy]="uploading()">
         <input
           type="file"
-          accept="image/*"
+          [accept]="acceptTypes"
           (change)="upload($any($event.target))"
           [disabled]="uploading()"
         />
@@ -30,9 +38,13 @@ export interface Image {
     @if (images().length) {
       <ul class="gallery" aria-label="Uploaded photos">
         @for (img of images(); track img.$key; let i = $index) {
-          <li [class.current]="downloadUrls()[i] && downloadUrls()[i] === current()">
-            @if (downloadUrls()[i]; as url) {
+          @let resolved = downloadUrls()[i];
+          @let url = resolved?.url;
+          <li [class.current]="url && url === current()">
+            @if (url) {
               <img [src]="url" [alt]="img.filename" />
+            } @else if (resolved?.failed) {
+              <span class="placeholder muted">File missing</span>
             } @else {
               <span class="placeholder muted">Loading…</span>
             }
@@ -40,19 +52,20 @@ export interface Image {
               <button
                 mat-flat-button
                 type="button"
-                [disabled]="!downloadUrls()[i] || downloadUrls()[i] === current()"
-                (click)="selected.emit(downloadUrls()[i])"
+                [disabled]="!url || url === current() || deletingKey() === img.$key"
+                (click)="selected.emit(url)"
               >
-                {{ downloadUrls()[i] === current() ? 'Current photo' : 'Use this photo' }}
+                {{ url && url === current() ? 'Current photo' : 'Use this photo' }}
               </button>
               <button
                 mat-button
                 class="danger"
                 type="button"
-                (click)="delete(img)"
+                [disabled]="deletingKey() === img.$key"
+                (click)="delete(img, url)"
                 [attr.aria-label]="'Delete ' + img.filename"
               >
-                Delete
+                {{ deletingKey() === img.$key ? 'Deleting…' : 'Delete' }}
               </button>
             </div>
           </li>
@@ -137,10 +150,11 @@ export class UploaderComponent {
 
   /**
    * The name of the folder for images
-   * eg. posts/angular-is-awesome
+   * eg. devfest2026/speakers/<key>
    */
   readonly folder = input<string>(undefined);
   readonly maxAge = input(604800);
+  readonly acceptTypes = ALLOWED_PHOTO_TYPES.join(',');
 
   private storage = getStorage(inject(FIREBASE_APP));
 
@@ -151,10 +165,14 @@ export class UploaderComponent {
 
   private downloadUrlsResource = resource({
     params: () => this.images(),
-    loader: ({ params }) =>
-      Promise.all(params.map((image) => getDownloadURL(ref(this.storage, image.path)))),
+    loader: async ({ params }) =>
+      resolveDownloadUrls(
+        await Promise.allSettled(
+          params.map((image) => getDownloadURL(ref(this.storage, image.path))),
+        ),
+      ),
   });
-  downloadUrls = computed(() =>
+  downloadUrls = computed<ResolvedPhoto[]>(() =>
     this.downloadUrlsResource.hasValue() ? this.downloadUrlsResource.value() : [],
   );
 
@@ -162,59 +180,79 @@ export class UploaderComponent {
   readonly current = input<string | undefined>(undefined);
   /** A photo's download URL, when "Use this photo" is clicked. */
   readonly selected = output<string>();
+  /** The deleted photo's download URL, when it was the active photo. */
+  readonly deleted = output<string>();
 
   uploading = signal(false);
+  deletingKey = signal<string | undefined>(undefined);
   error = signal('');
 
   async upload(inputBox: HTMLInputElement) {
     const selectedFile = inputBox.files?.[0];
     if (!selectedFile) return;
+    const validationError = validatePhotoFile(selectedFile);
+    if (validationError) {
+      this.error.set(validationError);
+      inputBox.value = '';
+      return;
+    }
     const folder = this.folder();
-    const path = `/${folder}/${selectedFile.name}`;
+    if (!folder) return;
+    const path = `/${folder}/${uniquePhotoName(selectedFile.name)}`;
     // Get the database reference in the injection context before awaiting.
     const imagesRef = dbRef(this.db, `/${folder}/images`);
+    const storageRef = ref(this.storage, path);
     this.uploading.set(true);
     this.error.set('');
+    let uploaded = false;
     try {
       // Cache files for up to a week.
-      await uploadBytes(ref(this.storage, path), selectedFile, {
+      await uploadBytes(storageRef, selectedFile, {
+        contentType: selectedFile.type,
         cacheControl: 'max-age=' + this.maxAge(),
       });
+      uploaded = true;
       await push(imagesRef, { path, filename: selectedFile.name });
     } catch (err) {
+      if (uploaded) {
+        await deleteObject(storageRef).catch((cleanupErr) =>
+          console.error('Unable to clean up uploaded file', path, cleanupErr),
+        );
+      }
       console.error('Unable to upload file', err);
-      this.error.set(`Couldn't upload ${selectedFile.name}.`);
+      this.error.set(storageErrorMessage('upload', selectedFile.name, err));
     } finally {
       this.uploading.set(false);
       inputBox.value = '';
     }
   }
 
-  delete(image: Image) {
-    if (!confirm(`Delete ${image.filename}?`)) return;
+  async delete(image: Image, url?: string) {
+    if (this.deletingKey() || !confirm(`Delete ${image.filename}?`)) return;
     const storagePath = image.path;
-    console.log('deleting image with data', image);
-    const referencePath = `${this.folder()}/images/` + image.$key;
-
-    // Do these as two separate steps so you can still try delete ref if file no longer exists
-
-    // Delete from Storage
+    const referencePath = `${this.folder()}/images/${image.$key}`;
     const storageRef = ref(this.storage, storagePath);
-    deleteObject(storageRef)
-      .then(() => {
-        console.log('File deleted from storage successfully');
-      })
-      .catch((error) => {
-        console.error('Error deleting stored file', storagePath, error);
-      });
-
-    // Delete references
-    console.log('Deleting reference from', referencePath);
     const imageRef = dbRef(this.db, referencePath);
-    remove(imageRef)
-      .then(() => console.log('File reference deleted successfully from the database'))
-      .catch((err) => {
-        console.error('File reference was not deleted successfully from the database', err);
-      });
+    this.deletingKey.set(image.$key);
+    this.error.set('');
+    try {
+      try {
+        await deleteObject(storageRef);
+      } catch (err) {
+        // Still remove the database entry if the Storage object is already gone.
+        if (err?.code !== 'storage/object-not-found') {
+          throw err;
+        }
+      }
+      await remove(imageRef);
+      if (url && url === this.current()) {
+        this.deleted.emit(url);
+      }
+    } catch (err) {
+      console.error('Unable to delete photo', storagePath, err);
+      this.error.set(storageErrorMessage('delete', image.filename, err));
+    } finally {
+      this.deletingKey.set(undefined);
+    }
   }
 }

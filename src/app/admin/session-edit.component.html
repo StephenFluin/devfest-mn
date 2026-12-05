@@ -191,14 +191,23 @@
     }
 
     <div class="actions sticky">
-      <button mat-flat-button type="submit">
-        {{ session.$key ? 'Save session' : 'Create session' }}
+      <button mat-flat-button type="submit" [disabled]="busy()">
+        {{ saving() ? 'Saving…' : session.$key ? 'Save session' : 'Create session' }}
       </button>
       <a mat-button [routerLink]="back.path">Cancel</a>
+      @if (saveError(); as error) {
+        <span class="status error" role="alert">{{ error }}</span>
+      }
       <span class="spacer"></span>
       @if (session.$key) {
-        <button mat-stroked-button class="danger" type="button" (click)="delete(session)">
-          Delete session
+        <button
+          mat-stroked-button
+          class="danger"
+          type="button"
+          [disabled]="busy()"
+          (click)="delete(session)"
+        >
+          {{ deleting() ? 'Deleting…' : 'Delete session' }}
         </button>
       }
     </div>
