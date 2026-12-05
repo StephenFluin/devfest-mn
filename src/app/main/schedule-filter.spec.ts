@@ -3,35 +3,36 @@ import { filterScheduleByTrack, type Schedule } from './schedule-filter';
 const rooms = ['Auditorium', 'Schulze 127'];
 
 describe('filterScheduleByTrack', () => {
-  it('matches primary and secondary tracks by session ID without changing the primary track', () => {
-    const crossListed = {
-      $key: '-P5FIRs1mtk0o0WE-rLw',
-      title: 'Updated talk title',
-      track: 'People',
-    };
-    const primary = { title: 'Agents talk', track: 'Agents' };
+  it('uses the stored primary track and reflects a change to that track', () => {
+    const peopleTalk = { $key: 'talk-1', title: 'People talk', track: 'People' };
+    const agentsTalk = { $key: 'talk-2', title: 'Agents talk', track: 'Agents' };
     const schedule: Schedule = {
       rooms,
       startTimes: ['08:00', '09:00', '10:00', '11:00'],
       gridData: {
         '08:00': { all: { title: 'Registration', track: 'all' } },
-        '09:00': { Auditorium: crossListed, 'Schulze 127': 'placeholder' },
-        '10:00': { Auditorium: primary, 'Schulze 127': { title: 'Other talk', track: 'People' } },
+        '09:00': { Auditorium: peopleTalk, 'Schulze 127': 'placeholder' },
+        '10:00': {
+          Auditorium: agentsTalk,
+          'Schulze 127': { title: 'Other talk', track: 'People' },
+        },
         '11:00': { undefined: { title: 'Unassigned', track: 'Agents' } },
       },
     };
 
     const result = filterScheduleByTrack(schedule, 'Agents');
-    expect(result.count).toBe(2);
-    expect(result.schedule.startTimes).toEqual(['09:00', '10:00']);
+    expect(result.count).toBe(1);
+    expect(result.schedule.startTimes).toEqual(['10:00']);
     expect(result.schedule.gridData).toEqual({
-      '09:00': { Auditorium: crossListed, 'Schulze 127': null },
-      '10:00': { Auditorium: primary, 'Schulze 127': null },
+      '10:00': { Auditorium: agentsTalk, 'Schulze 127': null },
     });
-    expect(crossListed.track).toBe('People');
     expect(schedule.gridData['09:00']['Schulze 127']).toBe('placeholder');
     expect(filterScheduleByTrack(schedule, 'People').count).toBe(2);
     expect(filterScheduleByTrack(schedule, 'Business').count).toBe(0);
+
+    peopleTalk.track = 'Agents';
+    expect(filterScheduleByTrack(schedule, 'Agents').count).toBe(2);
+    expect(filterScheduleByTrack(schedule, 'People').count).toBe(1);
   });
 
   it('spans only the visible rows covered by a workshop and keeps its duration', () => {

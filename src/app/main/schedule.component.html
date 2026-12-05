@@ -64,11 +64,7 @@
     @if (!showAgenda() && filtered()?.count === 0) {
       <p class="schedule-announcement">No {{ selectedTrack() }} talks are scheduled.</p>
     } @else {
-      <app-schedule-grid
-        [data]="data()"
-        [forceMobile]="showAgenda()"
-        [filterTrack]="showAgenda() ? null : selectedTrack()"
-      ></app-schedule-grid>
+      <app-schedule-grid [data]="data()" [forceMobile]="showAgenda()"></app-schedule-grid>
     }
   </div>
   @if (authService.isAdmin()) {

@@ -9,7 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { ScheduleGridComponent } from './schedule-grid.component';
 import { OurMeta } from '../our-meta.service';
 import { conferenceEvent, scheduledSessionEvents } from '../shared/event-data';
-import { TALK_TRACKS, type TalkTrack } from '../shared/tracks';
+import { TRACKS } from '../shared/tracks';
 import { filterScheduleByTrack, type Schedule } from './schedule-filter';
 
 @Component({
@@ -25,8 +25,11 @@ export class ScheduleComponent {
   router = inject(Router);
 
   showAgenda = signal(false);
-  readonly filterOptions = [{ name: null, label: 'All' }, ...TALK_TRACKS];
-  readonly selectedTrack = signal<TalkTrack | null>(null);
+  readonly filterOptions = [
+    { name: null, label: 'All' },
+    ...TRACKS.filter(({ name }) => !spansSchedule({ track: name })),
+  ];
+  readonly selectedTrack = signal<string | null>(null);
   private readonly scheduleResults = viewChild.required<ElementRef<HTMLElement>>('scheduleResults');
   private filterAnimation?: Animation;
   /** Admins also see unpublished sessions, so they can lay out the schedule before publishing. */
@@ -46,7 +49,7 @@ export class ScheduleComponent {
     this.showAgenda() ? this.populatedAgenda() : (this.filtered()?.schedule ?? this.allSessions()),
   );
 
-  selectTrack(track: TalkTrack | null) {
+  selectTrack(track: string | null) {
     if (track === this.selectedTrack()) return;
 
     this.selectedTrack.set(track);

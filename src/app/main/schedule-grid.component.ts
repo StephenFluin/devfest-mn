@@ -6,7 +6,7 @@ import { slugify } from '../shared/slug';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { JsonPipe, KeyValuePipe } from '@angular/common';
-import { TRACKS, type TalkTrack } from '../shared/tracks';
+import { TRACKS } from '../shared/tracks';
 
 @Component({
   selector: 'app-schedule-grid',
@@ -20,7 +20,6 @@ export class ScheduleGridComponent {
 
   readonly data = input(undefined);
   readonly forceMobile = input<boolean>(undefined);
-  readonly filterTrack = input<TalkTrack | null>(null);
 
   /**
    * What the colors mean: the tracks of the sessions shown, in the usual order, plus "Other" for

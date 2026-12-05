@@ -57,11 +57,6 @@
                           /></a>
                         }
                       </div>
-                      @if (filterTrack() && data().gridData[time][room].track !== filterTrack()) {
-                        <small class="primary-track"
-                          >Primary track · {{ data().gridData[time][room].track }}</small
-                        >
-                      }
                       @for (
                         speaker of $any(data().gridData[time][room].speakers | keyvalue);
                         track speaker
@@ -178,11 +173,6 @@
                       /></a>
                     }
                   </div>
-                  @if (filterTrack() && data().gridData[time][room].track !== filterTrack()) {
-                    <small class="primary-track"
-                      >Primary track · {{ data().gridData[time][room].track }}</small
-                    >
-                  }
                   <div>{{ data().gridData[time][room].room }}</div>
                   @for (
                     speaker of $any(data().gridData[time][room].speakers | keyvalue);
