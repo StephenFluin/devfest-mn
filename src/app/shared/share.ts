@@ -79,7 +79,7 @@ export function attendeeShareOptions() {
     `Join me at DevFestMN ${environment.year}`,
     (link) =>
       `I just got my ticket to ${EVENT} in Minneapolis. ` +
-      `A day of sessions on AI, cloud, mobile and the web. Join me! ${link} #DevFestMN`,
+      `A day of sessions on AI agents, engineering, design, and the business of software. Join me! ${link} #DevFestMN`,
   );
 }
 

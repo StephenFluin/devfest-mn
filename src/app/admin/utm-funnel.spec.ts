@@ -1,4 +1,12 @@
-import { dimensionValue, funnelRows, totalRow } from './utm-funnel';
+import {
+  DEFAULT_SORT,
+  dimensionValue,
+  FunnelRow,
+  funnelRows,
+  nextSort,
+  sortRows,
+  totalRow,
+} from './utm-funnel';
 
 describe('dimensionValue', () => {
   it('uses the UTM tags when a visit has them', () => {
@@ -96,5 +104,53 @@ describe('totalRow', () => {
 
   it('is all zeros for no rows', () => {
     expect(totalRow([])).toEqual({ keys: [], visits: 0, engaged: 0, sales: 0, cfp: 0 });
+  });
+});
+
+describe('sorting the funnel table', () => {
+  const row = (name: string, visits: number, engaged: number, sales: number): FunnelRow => ({
+    keys: [name, 'social'],
+    visits,
+    engaged,
+    sales,
+    cfp: 0,
+  });
+  const rows = [row('meetup', 100, 20, 1), row('Bluesky', 40, 30, 4), row('linkedin', 10, 5, 0)];
+  const names = (sorted: FunnelRow[]) => sorted.map((r) => r.keys[0]);
+
+  it('starts with most visits first', () => {
+    expect(names(sortRows(rows, DEFAULT_SORT))).toEqual(['meetup', 'Bluesky', 'linkedin']);
+  });
+
+  it('sorts by a count or a rate, either way', () => {
+    expect(names(sortRows(rows, { column: 'sales', descending: true }))).toEqual([
+      'Bluesky',
+      'meetup',
+      'linkedin',
+    ]);
+    expect(names(sortRows(rows, { column: 'engagedRate', descending: false }))).toEqual([
+      'meetup',
+      'linkedin',
+      'Bluesky',
+    ]);
+  });
+
+  it('sorts by a name column ignoring case, and leaves the rows it was given alone', () => {
+    expect(names(sortRows(rows, { column: 0, descending: false }))).toEqual([
+      'Bluesky',
+      'linkedin',
+      'meetup',
+    ]);
+    expect(names(rows)).toEqual(['meetup', 'Bluesky', 'linkedin']);
+  });
+
+  it('keeps tied rows in the order they came in', () => {
+    expect(names(sortRows(rows, { column: 1, descending: true }))).toEqual(names(rows));
+  });
+
+  it('starts numbers high to low and names A to Z, and flips on a second click', () => {
+    expect(nextSort(DEFAULT_SORT, 'sales')).toEqual({ column: 'sales', descending: true });
+    expect(nextSort(DEFAULT_SORT, 0)).toEqual({ column: 0, descending: false });
+    expect(nextSort(DEFAULT_SORT, 'visits')).toEqual({ column: 'visits', descending: false });
   });
 });

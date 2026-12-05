@@ -3,7 +3,7 @@ export const environment = {
   siteName: 'DevFestMN',
   siteUrl: 'https://devfest.mn',
   siteDescription:
-    'DevFestMN 2026 is a one-day Twin Cities developer conference on Saturday, December 5th, covering AI, agents, cloud, mobile, and the web.',
+    'DevFestMN 2026 is a one-day Twin Cities developer conference on Saturday, December 5th, covering AI agents, engineering, design, and the business of software.',
   socialImage: '/a/images/og-image.jpg',
   contactEmail: 'info@devfest.mn',
   eventDate: '2026-12-05',

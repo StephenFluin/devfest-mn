@@ -67,3 +67,50 @@ export function totalRow(rows: FunnelRow[]): FunnelRow {
     { keys: [], visits: 0, engaged: 0, sales: 0, cfp: 0 },
   );
 }
+
+/** A funnel table column: one of the grouped dimensions (by its position) or a number column. */
+export type FunnelColumn =
+  number | 'visits' | 'engaged' | 'engagedRate' | 'sales' | 'salesRate' | 'cfp' | 'cfpRate';
+
+export interface FunnelSort {
+  column: FunnelColumn;
+  descending: boolean;
+}
+
+/** The order funnelRows returns: most visits first. */
+export const DEFAULT_SORT: FunnelSort = { column: 'visits', descending: true };
+
+/** The sort after clicking a column's header: numbers start high to low, names A to Z, and clicking again flips it. */
+export function nextSort(current: FunnelSort, column: FunnelColumn): FunnelSort {
+  return current.column === column
+    ? { column, descending: !current.descending }
+    : { column, descending: typeof column !== 'number' };
+}
+
+const share = (part: number, whole: number) => (whole ? part / whole : 0);
+
+function columnValue(row: FunnelRow, column: FunnelColumn): number | string {
+  switch (column) {
+    case 'engagedRate':
+      return share(row.engaged, row.visits);
+    case 'salesRate':
+      return share(row.sales, row.visits);
+    case 'cfpRate':
+      return share(row.cfp, row.visits);
+    default:
+      return typeof column === 'number' ? (row.keys[column] ?? '') : row[column];
+  }
+}
+
+/** A sorted copy of the rows. Rows that tie keep the order they came in (most visits first). */
+export function sortRows(rows: FunnelRow[], { column, descending }: FunnelSort): FunnelRow[] {
+  const sorted = [...rows].sort((a, b) => {
+    const [x, y] = [columnValue(a, column), columnValue(b, column)];
+    const order =
+      typeof x === 'string'
+        ? x.localeCompare(String(y), undefined, { sensitivity: 'base' })
+        : x - Number(y);
+    return descending ? -order : order;
+  });
+  return sorted;
+}
