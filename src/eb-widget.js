@@ -100,7 +100,7 @@
             const e = document.getElementsByTagName('script');
             return e[e.length - 1];
           })();
-      e.href = t.src;
+      e.href = t ? t.src : '';
       let n = e.hostname;
       return (g(n) || (n = 'www.eventbrite.com'), `https://${n}`);
     },
@@ -141,17 +141,25 @@
         idDisplayName: a,
       };
     },
-    C = (e) => {
-      const { type: t, id: n, seriesParentId: i } = v(e),
-        o = h[t] && h[t][n] ? n : i,
-        { [t]: { [o]: r } = {} } = h;
-      return r;
+    C = (e, n) => {
+      const { type: t, id: i, seriesParentId: o } = v(e),
+        r = h[t] && h[t][i] ? i : o,
+        a = h[t] && h[t][r];
+      if (!a) return;
+      if (n) {
+        if (a.modal && a.modal.iframe && a.modal.iframe.contentWindow === n) return a.modal;
+        if (a.inline && a.inline.iframe && a.inline.iframe.contentWindow === n) return a.inline;
+      }
+      if ('widgetModalClose' === e.messageName) return a.modal;
+      return a.inline || a.modal;
     },
     $ = (e, n = {}, i) => {
-      const { widgetIdentifier: { type: o, id: r } = {} } = e;
+      const { widgetIdentifier: { type: o, id: r } = {} } = e,
+        d = e.modal ? 'modal' : 'inline';
       if (t.indexOf(o) < 0 || !r) return;
-      let a = h[o][r];
-      return (!0 === i && (a = {}), (h[o][r] = { ...a, ...n }), h[o][r]);
+      h[o][r] || (h[o][r] = {});
+      let a = h[o][r][d];
+      return (!0 === i && (a = {}), (h[o][r][d] = { ...a, ...n }), h[o][r][d]);
     },
     I = u(),
     k = 'https:' === window.location.protocol,
@@ -190,13 +198,15 @@
         n = document.getElementById('eventbrite-widget-modal-overlay'),
         { widgetIdentifier: { id: i } = {} } = e,
         o = document.getElementById(`eventbrite-widget-modal-${i}`);
-      ((n.style.opacity = 0),
+      (n &&
+        ((n.style.opacity = 0),
         (n.style.background = 'rgba(0, 0, 0, 0)'),
         (n.style.width = 0),
-        (n.style.height = 0),
-        (t.style.overflow = e.originalBodyOverflow),
-        (t.style.position = e.originalBodyPosition),
+        (n.style.height = 0)),
+        (t.style.overflow = e.originalBodyOverflow ?? ''),
+        (t.style.position = e.originalBodyPosition ?? ''),
         o && o.parentNode.removeChild(o),
+        $(e, { iframe: null }),
         e.userConfig && e.userConfig.onWidgetModalClose && e.userConfig.onWidgetModalClose());
     },
     A = {
@@ -277,9 +287,9 @@
     B = (e) => {
       const t = e.origin || e.originalEvent.origin,
         n = e.data;
-      if (((e) => g(e))(t) && ((e) => e && C(e) && e.messageName in A)(n)) {
-        const e = C(n);
-        e && A[n.messageName](e, n);
+      if (((e) => g(e))(t) && n && n.messageName in A) {
+        const i = C(n, e.source);
+        i && A[n.messageName](i, n);
       }
     },
     N = 'height 0.5s ease-in-out',
@@ -309,81 +319,84 @@
           r
         );
       })(e, n);
-      (t.appendChild(i), $(e, { iframe: i, iframeContainer: t }));
+      (t.replaceChildren(i), $(e, { iframe: i, iframeContainer: t }));
     },
     M = 2147483647,
     O = (e, t, n = 0) =>
       !(n > 20 || e === document.body || !e) && (e.id === t || O(e.parentElement, t, n++)),
     H = (e, t, n) => {
-      const i = document.getElementById(t);
-      (document.addEventListener('click', (i) => {
-        O(i.target, t) &&
-          !((e) => !!document.querySelector(`iframe[src*="${e}"]`))(n) &&
-          ((e, t) => {
-            const n = ((e = {}, t) => {
-                const n = document.createElement('iframe'),
-                  { widgetIdentifier: { id: i, type: o } = {}, iframeTitle: r = '' } = e;
-                return (
-                  (n.src = t),
-                  (n.id = `eventbrite-widget-modal-${i}`),
-                  n.setAttribute('data-automation', `${o}-widget-iframe-${i}`),
-                  n.setAttribute('allowtransparency', !0),
-                  n.setAttribute('allowfullscreen', !0),
-                  n.setAttribute('frameborder', 0),
-                  r && n.setAttribute('title', r),
-                  (n.style.zIndex = M),
-                  (n.style.position = 'fixed'),
-                  (n.style.top = 0),
-                  (n.style.left = 0),
-                  (n.style.right = 0),
-                  (n.style.bottom = 0),
-                  (n.style.margin = 0),
-                  (n.style.border = 0),
-                  (n.style.width = '100%'),
-                  (n.style.height = '100%'),
-                  n
-                );
-              })(e, t),
-              i = document.getElementsByTagName('body')[0],
-              o = w();
-            ($(e, {
-              originalBodyOverflow: window.getComputedStyle(i).getPropertyValue('overflow'),
-              originalBodyPosition: window.getComputedStyle(i).getPropertyValue('position'),
-            }),
-              (() => {
-                const e = document.getElementById('eventbrite-widget-modal-overlay');
-                ((e.innerHTML =
-                  '<svg id="eventbrite-widget-modal-loader" viewBox="0 0 100 100" style="position: absolute; top: 50%; left: 50%; margin-left: -48px; margin-top: -48px; width: 96px; height: 96px; -webkit-animation-iteration-count: infinite; animation-iteration-count: infinite; -webkit-animation-fill-mode: forwards; animation-fill-mode: forwards; -webkit-animation: rotate 800ms linear infinite; animation: eventbrite-widget-modal-loader-rotate 800ms linear infinite;" aria-valuetext="In progress" data-reactid="6"><defs data-reactid="7"><linearGradient id="stroke-large-chunky-gradient-indeterminate" data-reactid="8"><stop offset="0%" stop-color="#1de1e1" data-reactid="9"></stop><stop offset="50%" stop-color="#1de1e1" data-reactid="10"></stop><stop offset="100%" stop-color="#6aedc7" stop-opacity="0" data-reactid="11"></stop></linearGradient></defs><path d="M93.5,50C93.5,74,74,93.5,50,93.5S6.5,74,6.5,50S26,6.5,50,6.5" stroke="url(#stroke-large-chunky-gradient-indeterminate)" stroke-width="4" stroke-linecap="round" shape-rendering="geometricPrecision" fill="none" data-reactid="12"></path></svg>'),
-                  (e.style.opacity = 1),
-                  (e.style.background = 'rgba(0, 0, 0, 0.8)'),
-                  (e.style.width = '100%'),
-                  (e.style.height = '100%'));
-              })(),
-              i.appendChild(n),
-              (i.style.overflow = 'hidden'),
-              o === p && (i.style.position = 'fixed'));
-          })(e, n);
-      }),
-        (() => {
-          const e = document.createElement('style'),
-            t = document.createElement('div'),
-            n = document.getElementsByTagName('body')[0];
-          ((e.innerHTML =
-            '\n    @-webkit-keyframes eventbrite-widget-modal-loader-rotate {\n        to {\n            -webkit-transform: rotate(360deg);\n            transform: rotate(360deg);\n        }\n    }\n\n    @keyframes eventbrite-widget-modal-loader-rotate {\n        to {\n            -webkit-transform: rotate(360deg);\n            transform: rotate(360deg);\n        }\n    }\n'),
-            n.appendChild(e),
-            (t.id = 'eventbrite-widget-modal-overlay'),
-            (t.style.opacity = 0),
-            (t.style.background = 'rgba(0, 0, 0, 0)'),
-            (t.style.transition = 'opacity 1s ease-in-out, background 1s ease-in-out'),
-            (t.style.zIndex = M),
-            (t.style.position = 'fixed'),
-            (t.style.top = 0),
-            (t.style.left = 0),
-            (t.style.width = '0'),
-            (t.style.height = '0'),
-            n.appendChild(t));
-        })(),
-        $(e, { modalTriggerElement: i }));
+      const i = document.getElementById(t),
+        r = (i) => {
+          O(i.target, t) &&
+            !document.getElementById(`eventbrite-widget-modal-${e.widgetIdentifier.id}`) &&
+            ((e, t) => {
+              const n = ((e = {}, t) => {
+                  const n = document.createElement('iframe'),
+                    { widgetIdentifier: { id: i, type: o } = {}, iframeTitle: r = '' } = e;
+                  return (
+                    (n.src = t),
+                    (n.id = `eventbrite-widget-modal-${i}`),
+                    n.setAttribute('data-automation', `${o}-widget-iframe-${i}`),
+                    n.setAttribute('allowtransparency', !0),
+                    n.setAttribute('allowfullscreen', !0),
+                    n.setAttribute('frameborder', 0),
+                    r && n.setAttribute('title', r),
+                    (n.style.zIndex = M),
+                    (n.style.position = 'fixed'),
+                    (n.style.top = 0),
+                    (n.style.left = 0),
+                    (n.style.right = 0),
+                    (n.style.bottom = 0),
+                    (n.style.margin = 0),
+                    (n.style.border = 0),
+                    (n.style.width = '100%'),
+                    (n.style.height = '100%'),
+                    n
+                  );
+                })(e, t),
+                i = document.getElementsByTagName('body')[0],
+                o = w();
+              ($(e, {
+                iframe: n,
+                originalBodyOverflow: window.getComputedStyle(i).getPropertyValue('overflow'),
+                originalBodyPosition: window.getComputedStyle(i).getPropertyValue('position'),
+              }),
+                (() => {
+                  const e = document.getElementById('eventbrite-widget-modal-overlay');
+                  ((e.innerHTML =
+                    '<svg id="eventbrite-widget-modal-loader" viewBox="0 0 100 100" style="position: absolute; top: 50%; left: 50%; margin-left: -48px; margin-top: -48px; width: 96px; height: 96px; -webkit-animation-iteration-count: infinite; animation-iteration-count: infinite; -webkit-animation-fill-mode: forwards; animation-fill-mode: forwards; -webkit-animation: rotate 800ms linear infinite; animation: eventbrite-widget-modal-loader-rotate 800ms linear infinite;" aria-valuetext="In progress" data-reactid="6"><defs data-reactid="7"><linearGradient id="stroke-large-chunky-gradient-indeterminate" data-reactid="8"><stop offset="0%" stop-color="#1de1e1" data-reactid="9"></stop><stop offset="50%" stop-color="#1de1e1" data-reactid="10"></stop><stop offset="100%" stop-color="#6aedc7" stop-opacity="0" data-reactid="11"></stop></linearGradient></defs><path d="M93.5,50C93.5,74,74,93.5,50,93.5S6.5,74,6.5,50S26,6.5,50,6.5" stroke="url(#stroke-large-chunky-gradient-indeterminate)" stroke-width="4" stroke-linecap="round" shape-rendering="geometricPrecision" fill="none" data-reactid="12"></path></svg>'),
+                    (e.style.opacity = 1),
+                    (e.style.background = 'rgba(0, 0, 0, 0.8)'),
+                    (e.style.width = '100%'),
+                    (e.style.height = '100%'));
+                })(),
+                i.appendChild(n),
+                (i.style.overflow = 'hidden'),
+                o === p && (i.style.position = 'fixed'));
+            })(e, n);
+        };
+      (document.addEventListener('click', r),
+        document.getElementById('eventbrite-widget-modal-overlay') ||
+          (() => {
+            const e = document.createElement('style'),
+              t = document.createElement('div'),
+              n = document.getElementsByTagName('body')[0];
+            ((e.innerHTML =
+              '\n    @-webkit-keyframes eventbrite-widget-modal-loader-rotate {\n        to {\n            -webkit-transform: rotate(360deg);\n            transform: rotate(360deg);\n        }\n    }\n\n    @keyframes eventbrite-widget-modal-loader-rotate {\n        to {\n            -webkit-transform: rotate(360deg);\n            transform: rotate(360deg);\n        }\n    }\n'),
+              n.appendChild(e),
+              (t.id = 'eventbrite-widget-modal-overlay'),
+              (t.style.opacity = 0),
+              (t.style.background = 'rgba(0, 0, 0, 0)'),
+              (t.style.transition = 'opacity 1s ease-in-out, background 1s ease-in-out'),
+              (t.style.zIndex = M),
+              (t.style.position = 'fixed'),
+              (t.style.top = 0),
+              (t.style.left = 0),
+              (t.style.width = '0'),
+              (t.style.height = '0'),
+              n.appendChild(t));
+          })(),
+        $(e, { modalTriggerElement: i, modalClickHandler: r }));
     },
     S = {
       [e]: ({
@@ -456,7 +469,10 @@
               return U(n, e);
             })(e)
           ) {
-            const t = v(e);
+            const t = v(e),
+              n = e.modal ? 'modal' : 'inline',
+              i = h[t.type] && h[t.type][t.id] && h[t.type][t.id][n];
+            i && i.modalClickHandler && document.removeEventListener('click', i.modalClickHandler);
             ((e) => {
               const { widgetType: t, modal: n } = e,
                 i = S[t](e);
@@ -497,13 +513,29 @@
                                 ));
                         });
                   })(e, i);
-            })($({ widgetIdentifier: t }, { ...e, userConfig: e, widgetIdentifier: t }, !0));
+            })(
+              $(
+                { widgetIdentifier: t, modal: e.modal },
+                { ...e, userConfig: e, widgetIdentifier: t },
+                !0,
+              ),
+            );
           }
         } catch (e) {
           try {
             z < 5 && (l(e, I), z++);
           } catch (e) {}
         }
+      },
+      destroyWidget: (e) => {
+        if (!e) return;
+        const { type: t, id: n } = v(e),
+          i = e.modal ? 'modal' : 'inline',
+          o = h[t] && h[t][n] && h[t][n][i];
+        if (!o) return;
+        if (o.modalClickHandler) document.removeEventListener('click', o.modalClickHandler);
+        if (o.iframe && o.iframe.parentNode) o.iframe.parentNode.removeChild(o.iframe);
+        delete h[t][n][i];
       },
     }),
     (() => {
