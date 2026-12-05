@@ -230,13 +230,13 @@
         @for (group of sponsorGroups(); track group.level) {
           <div>
             <h3>{{ group.level }} Sponsors</h3>
-            @for (sponsor of group.sponsors; track sponsor.$key) {
-              <div class="sponsor-bar">
+            <div class="sponsor-bar">
+              @for (sponsor of group.sponsors; track sponsor.$key) {
                 <a [href]="sponsor.url">
                   <img [src]="sponsor.logo" loading="lazy" [alt]="sponsor.name + ' Logo'" />
                 </a>
-              </div>
-            }
+              }
+            </div>
           </div>
         }
         @if (ds.showSponsor()) {

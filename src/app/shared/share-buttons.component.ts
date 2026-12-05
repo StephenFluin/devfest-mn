@@ -15,8 +15,8 @@ import { ShareOption } from './share';
             class="share-button"
             [class.primary]="option.network === 'linkedin'"
             [href]="option.href"
-            target="_blank"
-            rel="noopener"
+            [attr.target]="opensInNewTab(option.href) ? '_blank' : null"
+            [attr.rel]="opensInNewTab(option.href) ? 'noopener' : null"
             >{{ option.label }}</a
           >
         } @else {
@@ -71,6 +71,11 @@ export class ShareButtonsComponent {
   readonly options = input.required<ShareOption[]>();
   readonly label = input('Share');
   copied = signal<string | null>(null);
+
+  /** Only web share URLs open in a new tab; mailto: links open the user's mail client directly. */
+  opensInNewTab(href: string): boolean {
+    return /^https?:\/\//i.test(href);
+  }
 
   async copy(option: ShareOption) {
     try {

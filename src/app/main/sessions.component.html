@@ -1,21 +1,35 @@
 <section>
+  <h1>Sessions</h1>
   <table>
-    <tr>
-      <td>Title</td>
-      <td>Room</td>
-      <td>startTime</td>
-    </tr>
-    @for (session of sessions(); track session.$key) {
+    <thead>
       <tr>
-        <td>
-          <a [routerLink]="['/admin/sessions', session.$key, 'edit']">{{ session.title }}</a>
-          @if (!session.published) {
-            <span class="speaker-badge">Not published</span>
-          }
-        </td>
-        <td>{{ session.room }}</td>
-        <td>{{ session.startTime }}</td>
+        <th scope="col">Title</th>
+        @if (showTimes()) {
+          <th scope="col">Room</th>
+          <th scope="col">Time</th>
+        }
       </tr>
-    }
+    </thead>
+    <tbody>
+      @for (session of sessions(); track session.$key) {
+        <tr>
+          <td>
+            <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
+              session.title
+            }}</a>
+            @if (!session.published) {
+              <span class="speaker-badge">Not published</span>
+            }
+            @if (auth.isAdmin()) {
+              <a [routerLink]="['/admin/sessions', session.$key, 'edit']">Edit</a>
+            }
+          </td>
+          @if (showTimes()) {
+            <td>{{ session.room }}</td>
+            <td>{{ session.startTime ? ds.customDateFormatter(session.startTime) : '' }}</td>
+          }
+        </tr>
+      }
+    </tbody>
   </table>
 </section>

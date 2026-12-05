@@ -25,20 +25,20 @@ import { Component } from '@angular/core';
         community, as well as the consequences for unacceptable behavior. We invite all those who
         participate in Google Developers Group to help us create safe and positive experiences for
         everyone. We also include ways for DevFest attendees to report any violations. Together we
-        can make DevFest KC a fun harassment-free conference experience for everyone, regardless of
+        can make DevFestMN a fun harassment-free conference experience for everyone, regardless of
         gender, gender identity, sexual orientation, disability, physical appearance, body size,
         race, or religion.
       </p>
 
-      <h3>Open [Source/Culture/Tech] Citizenship</h3>
+      <h3>Open Tech Citizenship</h3>
       <p>
-        A supplemental goal of this Code of Conduct is to increase open [source/culture/tech]
-        citizenship by encouraging participants to recognize and strengthen the relationships
-        between our actions and their effects on our community. Communities mirror the societies in
-        which they exist, and positive action is essential to counteract the many forms of
-        inequality and abuses of power that exist in society. If you see someone who is making an
-        extra effort to ensure our community is welcoming, friendly, and encourages all participants
-        to contribute to the fullest extent, we want to know.
+        A supplemental goal of this Code of Conduct is to increase open tech citizenship by
+        encouraging participants to recognize and strengthen the relationships between our actions
+        and their effects on our community. Communities mirror the societies in which they exist,
+        and positive action is essential to counteract the many forms of inequality and abuses of
+        power that exist in society. If you see someone who is making an extra effort to ensure our
+        community is welcoming, friendly, and encourages all participants to contribute to the
+        fullest extent, we want to know.
       </p>
 
       <h3>Expected Behavior</h3>
@@ -101,7 +101,7 @@ import { Component } from '@angular/core';
 
       <p>
         Anyone asked to stop unacceptable behavior is expected to comply immediately. If a community
-        member engages in unacceptable behavior, DevFest KC organizers may take any action they deem
+        member engages in unacceptable behavior, DevFestMN organizers may take any action they deem
         appropriate, up to and including a warning, temporary ban, or permanent expulsion from the
         community/event without warning (and without refund in the case of a paid event).
       </p>
@@ -118,9 +118,9 @@ import { Component } from '@angular/core';
 
       <p>
         You can make a personal report by getting in contact with any of the event organizers. Event
-        Organizers can be identified by special lanyards and/or special badges. If you wish, you can
-        also use the anonymous form but provide your contact information at the end. In the event
-        organizers are not able to be reached, please reach out to us directly by phone/email at:
+        Organizers can be identified by special lanyards and/or special badges. In the event
+        organizers are not able to be reached in person, please reach out to us directly by email
+        at:
       </p>
 
       <p>
