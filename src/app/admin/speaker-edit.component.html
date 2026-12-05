@@ -69,9 +69,15 @@
       @if (speaker.$key && speaker.name) {
         <p class="share">
           <span class="muted">Share link</span>
-          <a [href]="'/s/' + slugify(speaker.name)"
-            >{{ environment.siteUrl }}/s/{{ slugify(speaker.name) }}</a
-          >
+          <span class="link-row">
+            <a [href]="'/s/' + slugify(speaker.name)"
+              >{{ environment.siteUrl }}/s/{{ slugify(speaker.name) }}</a
+            >
+            <app-copy-button
+              [text]="environment.siteUrl + '/s/' + slugify(speaker.name)"
+              label="Copy share link"
+            />
+          </span>
           <span class="muted">Goes to their page, credited to them in the UTM funnel.</span>
         </p>
       }
@@ -115,7 +121,13 @@
         @for (invite of invites.value(); track invite.$key) {
           <div class="share">
             <span class="muted">Private edit link for {{ invite.name }}</span>
-            <a [href]="inviteLink(invite.$key)">{{ inviteLink(invite.$key) }}</a>
+            <span class="link-row">
+              <a [href]="inviteLink(invite.$key)">{{ inviteLink(invite.$key) }}</a>
+              <app-copy-button
+                [text]="inviteLink(invite.$key)"
+                [label]="'Copy edit link for ' + invite.name"
+              />
+            </span>
             <div class="session-actions">
               @if (edit?.invite.$key === invite.$key) {
                 <mat-form-field>
