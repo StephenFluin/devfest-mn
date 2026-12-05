@@ -1,5 +1,5 @@
 import { environment } from '../../environments/environment';
-import { Session, Speaker } from './data.service';
+import type { Session, Settings, Speaker } from './data.service';
 import { slugify, summarize } from './slug';
 
 /**
@@ -34,8 +34,20 @@ const inEventZone = (date: Date) => {
 };
 
 const HOUR = 3_600_000;
-/** How long attendees get to walk between back-to-back talks. */
-const TRAVEL_TIME = 5 * 60_000;
+const MINUTE = 60_000;
+
+/** Minutes attendees get between back-to-back talks until an admin sets it on Site settings. */
+export const DEFAULT_TRAVEL_MINUTES = 5;
+/** The most travel time Site settings allows, which the database rules also check. */
+export const MAX_TRAVEL_MINUTES = 30;
+
+/** The travel time admins set on Site settings, or the default while it's unset or not valid. */
+export function travelMinutes(settings: Settings): number {
+  const minutes = settings.travelMinutes;
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= MAX_TRAVEL_MINUTES
+    ? minutes
+    : DEFAULT_TRAVEL_MINUTES;
+}
 
 /** Talks have speakers; breaks like registration and lunch don't. */
 const hasSpeakers = (session: Session) =>
@@ -44,9 +56,14 @@ const hasSpeakers = (session: Session) =>
 /**
  * A session runs one hour per block, or until the next session in its room (or the next session
  * for everyone) starts, whichever is sooner. A talk that runs right up to another talk, in any
- * room, ends 5 minutes sooner so attendees can get to the next one. Null if it has no start time.
+ * room, ends `travelMinutes` sooner (an admin setting; see travelMinutes) so attendees can get to
+ * the next one. Null if it has no start time.
  */
-export function sessionEnd(session: Session, schedule: Session[]): Date | null {
+export function sessionEnd(
+  session: Session,
+  schedule: Session[],
+  travelMinutes: number,
+): Date | null {
   if (!session.startTime) return null;
   const start = new Date(withOffset(session.startTime)).getTime();
   if (isNaN(start)) return null;
@@ -70,7 +87,7 @@ export function sessionEnd(session: Session, schedule: Session[]): Date | null {
         hasSpeakers(other) &&
         new Date(withOffset(other.startTime)).getTime() === end,
     );
-  return new Date(backToBack ? end - TRAVEL_TIME : end);
+  return new Date(backToBack ? end - travelMinutes * MINUTE : end);
 }
 
 const venue = {
@@ -146,7 +163,7 @@ function sessionDescription(session: Session, performers: { name: string }[]) {
 /**
  * One session, or null when it has no start time yet or the schedule isn't announced (`showSchedule`,
  * the admins' setting; search engines require a start time). `schedule` is
- * every public session, which decides when this one ends. `speakers` looks up a speaker by key; only
+ * every public session, which with `travelMinutes` decides when this one ends. `speakers` looks up a speaker by key; only
  * published speakers are public. On its own page a session names the conference as its superEvent;
  * in the schedule it's already nested in the conference's subEvent list.
  */
@@ -154,10 +171,14 @@ export function sessionEvent(
   session: Session,
   schedule: Session[],
   speakers: (key: string) => Speaker | undefined,
-  { showSchedule, standalone = false }: { showSchedule: boolean; standalone?: boolean },
+  {
+    showSchedule,
+    travelMinutes,
+    standalone = false,
+  }: { showSchedule: boolean; travelMinutes: number; standalone?: boolean },
 ) {
   if (!showSchedule || !session.title || !session.startTime) return null;
-  const end = sessionEnd(session, schedule);
+  const end = sessionEnd(session, schedule, travelMinutes);
   const performers = Object.values<string>(session.speakers ?? {})
     .map(speakers)
     .filter((speaker) => speaker?.published && speaker.name)
@@ -189,6 +210,7 @@ export function scheduledSessionEvents(
   sessions: Session[],
   speakers: (key: string) => Speaker | undefined,
   showSchedule: boolean,
+  travelMinutes: number,
 ) {
   // With its zone, so an older zoneless time sorts the same on the server (UTC) as in a browser.
   const start = (session: Session) => new Date(withOffset(session.startTime)).getTime();
@@ -198,7 +220,7 @@ export function scheduledSessionEvents(
       // leave the sessions either side of it unsorted.
       .filter((session) => session.startTime)
       .sort((a, b) => start(a) - start(b))
-      .map((session) => sessionEvent(session, sessions, speakers, { showSchedule }))
+      .map((session) => sessionEvent(session, sessions, speakers, { showSchedule, travelMinutes }))
       .filter(Boolean)
   );
 }

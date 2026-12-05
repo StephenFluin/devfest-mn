@@ -2,11 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { AuthService } from '../realtime-data/auth.service';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { DataService, Settings } from '../shared/data.service';
+import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
 
 /**
- * The site-wide switches admins flip without a deploy: announcing the schedule, and taking down
- * the Sponsor link for the day of the event. Also where non-admins land, to be told they aren't one yet.
+ * The site-wide settings admins change without a deploy: announcing the schedule, taking down
+ * the Sponsor link for the day of the event, and the travel time between back-to-back talks. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -87,6 +90,40 @@ import { DataService, Settings } from '../shared/data.service';
           Show the Sponsor link
         </mat-slide-toggle>
       </section>
+
+      <section class="card setting" aria-labelledby="travel-heading">
+        <div>
+          <h3 id="travel-heading">Travel time</h3>
+          <p>
+            @if (ds.travelMinutes(); as minutes) {
+              <strong>{{ minutes }} {{ minutes === 1 ? 'minute' : 'minutes' }}.</strong> A talk that
+              runs right up to another talk, in any room, shows ending {{ minutes }}
+              {{ minutes === 1 ? 'minute' : 'minutes' }} before it, so attendees have time to get
+              there.
+            } @else {
+              <strong>None.</strong> Back-to-back talks show ending just as the next one starts.
+            }
+          </p>
+          <p class="muted">
+            Used on session pages, calendar files, and the data for search engines. Breaks like
+            registration and lunch keep their times, and a talk that runs into a break isn't
+            shortened. Up to {{ maxTravelMinutes }} minutes; {{ defaultTravelMinutes }} until it's
+            set.
+          </p>
+        </div>
+        <mat-form-field class="minutes" subscriptSizing="dynamic">
+          <mat-label>Minutes between talks</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            [max]="maxTravelMinutes"
+            step="1"
+            [value]="ds.travelMinutes()"
+            (change)="setTravelMinutes($event)"
+          />
+        </mat-form-field>
+      </section>
     } @else {
       <section class="card">
         <h2>You're not an admin yet</h2>
@@ -108,11 +145,14 @@ import { DataService, Settings } from '../shared/data.service';
     .setting > div {
       flex: 1 1 420px;
     }
+    .minutes {
+      width: 200px;
+    }
     .setting p:last-child {
       margin-bottom: 0;
     }
   `,
-  imports: [RouterLink, MatSlideToggleModule],
+  imports: [RouterLink, MatSlideToggleModule, MatFormFieldModule, MatInputModule],
 })
 export class SiteSettingsComponent {
   auth = inject(AuthService);
@@ -129,17 +169,45 @@ export class SiteSettingsComponent {
 
   error = signal('');
 
+  defaultTravelMinutes = DEFAULT_TRAVEL_MINUTES;
+  maxTravelMinutes = MAX_TRAVEL_MINUTES;
+
   /** Saves a switch for everyone right away; `saved` is what the site has now. */
-  async set(key: keyof Settings, change: MatSlideToggleChange, saved: () => boolean) {
+  async set(
+    key: 'showSchedule' | 'showSponsor',
+    change: MatSlideToggleChange,
+    saved: () => boolean,
+  ) {
+    // Back to what's saved, since the switch has already moved.
+    await this.save(key, change.checked, () => (change.source.checked = saved()));
+  }
+
+  /** Saves the travel time once the field is left, if it's a whole number of minutes in range. */
+  async setTravelMinutes(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const minutes = input.valueAsNumber;
+    const restore = () => (input.value = String(this.ds.travelMinutes()));
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > MAX_TRAVEL_MINUTES) {
+      this.error.set(
+        `Travel time must be a whole number of minutes from 0 to ${MAX_TRAVEL_MINUTES}.`,
+      );
+      restore();
+      return;
+    }
+    if (minutes === this.ds.travelMinutes()) return;
+    await this.save('travelMinutes', minutes, restore);
+  }
+
+  /** Saves a setting for everyone right away, calling `undo` to show what's saved if it fails. */
+  private async save<K extends keyof Settings>(key: K, value: Settings[K], undo: () => void) {
     this.error.set('');
     try {
-      await this.ds.setSetting(key, change.checked);
+      await this.ds.setSetting(key, value);
     } catch (error) {
       console.error(`Error saving the ${key} setting`, error);
-      // Back to what's saved, since the switch has already moved.
-      change.source.checked = saved();
+      undo();
       this.error.set(
-        `Couldn't save: ${error.message ?? error}. If this switch is new, deploy the database rules (see the README).`,
+        `Couldn't save: ${error.message ?? error}. If this setting is new, deploy the database rules (see the README).`,
       );
     }
   }

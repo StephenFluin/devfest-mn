@@ -288,6 +288,14 @@ the home page, and the `/sponsors` page still opens for anyone with the address.
 it off. It's stored beside the schedule's switch, at `devfest<year>/settings/showSponsor`, so it needs the same
 database rules deployed.
 
+### Travel time between talks
+
+Site settings also has **Travel time**: how many minutes a talk ends before another talk that starts right as it
+would end, in any room, so attendees have time to get there. Session pages, calendar files and the data for
+search engines all use it. Breaks (sessions with no speakers, like registration and lunch) keep their times, and
+a talk that runs into a break isn't shortened. It's 5 minutes until someone changes it, from 0 (no gap) to 30.
+It's stored at `devfest<year>/settings/travelMinutes`, so it also needs the database rules deployed.
+
 Two things happen by themselves, with nothing to switch:
 
 - **Session reviews** open for each session the moment it starts (by its start time, so a session with no time

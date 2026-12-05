@@ -19,17 +19,18 @@ export interface CalendarEvent {
 }
 
 /**
- * A session with its start and end (see sessionEnd). Null if it has no start time yet or the
+ * A session with its start and end (see sessionEnd, which `travelMinutes` is for). Null if it has no start time yet or the
  * schedule isn't announced (`showSchedule`, the admins' setting).
  */
 export function calendarEvent(
   session: Session,
   schedule: Session[],
   showSchedule: boolean,
+  travelMinutes: number,
 ): CalendarEvent | null {
   if (!showSchedule || !session.title || !session.startTime) return null;
   const start = new Date(withOffset(session.startTime));
-  const end = sessionEnd(session, schedule);
+  const end = sessionEnd(session, schedule, travelMinutes);
   if (!end) return null;
   const url = sessionUrl(session);
   const summary = session.description ? summarize(session.description, 600) : '';
