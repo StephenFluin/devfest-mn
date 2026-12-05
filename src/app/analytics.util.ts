@@ -6,7 +6,10 @@ import { trackVisitCfp, trackVisitPurchase } from './visit-tracker';
 declare global {
   interface Window {
     gtag: (...args: unknown[]) => void;
-    EBWidgets: { createWidget(options: Record<string, unknown>): void };
+    EBWidgets: {
+      createWidget(options: Record<string, unknown>): void;
+      destroyWidget?(options: Record<string, unknown>): void;
+    };
   }
 }
 
