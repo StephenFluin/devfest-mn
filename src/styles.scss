@@ -1248,7 +1248,7 @@ button.button.warn {
   color: white;
   padding: 5px;
   /* For a session with no track yet; each track's color below replaces it. */
-  background-color: #707070;
+  background-color: var(--track-color, #707070);
 }
 .schedule thead tr td:first-child,
 .schedule thead tr:first-child td,
@@ -1267,23 +1267,23 @@ button.button.warn {
  * white text.
  */
 .schedule .Agents {
-  background-color: #6d4ad1;
+  --track-color: #6d4ad1;
 }
 .schedule .Engineering {
-  background-color: #1967d2;
+  --track-color: #1967d2;
 }
 .schedule .People {
-  background-color: #188038;
+  --track-color: #188038;
 }
 .schedule .Business {
-  background-color: #b06000;
+  --track-color: #b06000;
 }
 /* Sessions for everyone: registration, the welcome, breaks, the closing. */
 .schedule .all {
-  background-color: #656f78;
+  --track-color: #656f78;
 }
 .schedule .Keynote {
-  background-color: #f39c12;
+  --track-color: #f39c12;
 }
 
 /* The key to the track colors, under the schedule. */

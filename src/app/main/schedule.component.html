@@ -5,14 +5,13 @@
     accurate.
   </p>
 
-  <div class="button-container" style="margin: 40px 0; line-height: 40px">
+  <div class="schedule-views" role="group" aria-label="Schedule view">
     <button
       type="button"
       (click)="showAgenda.set(true)"
       [class.cta-unselected]="!showAgenda()"
       [attr.aria-pressed]="showAgenda()"
       class="cta"
-      style="border: 1px solid #19a9e5"
     >
       My Agenda
     </button>
@@ -22,18 +21,52 @@
       [class.cta-unselected]="showAgenda()"
       [attr.aria-pressed]="!showAgenda()"
       class="cta"
-      style="border: 1px solid #19a9e5; white-space: nowrap"
     >
       Full Schedule
     </button>
   </div>
+  @if (!showAgenda()) {
+    <div class="schedule track-filter" role="group" aria-labelledby="track-filter-label">
+      <div class="filter-header">
+        <span id="track-filter-label">Filter by talk type</span>
+        <span class="filter-status" role="status" aria-atomic="true">
+          @if (filtered(); as results) {
+            {{ results.count }} {{ selectedTrack() }} {{ results.count === 1 ? 'talk' : 'talks' }}
+          } @else {
+            All sessions
+          }
+        </span>
+      </div>
+      <div class="filter-options">
+        @for (track of filterOptions; track track.name) {
+          <button
+            type="button"
+            class="filter-option {{ track.name ?? '' }}"
+            [attr.aria-pressed]="selectedTrack() === track.name"
+            (click)="selectTrack(track.name)"
+          >
+            @if (track.name) {
+              <span class="track-dot" aria-hidden="true"></span>
+            }
+            {{ track.label }}
+          </button>
+        }
+      </div>
+    </div>
+  }
   @if (showAgenda() && !agenda.keys().size) {
     <p class="schedule-announcement">
       Your agenda is empty. Open a session and choose <strong>Add to My Agenda</strong> to save it
       here.
     </p>
   }
-  <app-schedule-grid [data]="data()" [forceMobile]="showAgenda()"></app-schedule-grid>
+  <div #scheduleResults>
+    @if (!showAgenda() && filtered()?.count === 0) {
+      <p class="schedule-announcement">No {{ selectedTrack() }} talks are scheduled.</p>
+    } @else {
+      <app-schedule-grid [data]="data()" [forceMobile]="showAgenda()"></app-schedule-grid>
+    }
+  </div>
   @if (authService.isAdmin()) {
     <button mat-raised-button color="primary" (click)="addSession()">Add Session</button>
     <section class="unpublished" aria-labelledby="unpublished-heading">
