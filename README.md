@@ -360,35 +360,31 @@ npx firebase apphosting:secrets:grantaccess resendApiKey --backend devfestmn-202
 Locally, emails are printed to the server log instead of sent, unless `.env` has `RESEND_API_KEY` (and
 optionally `MAIL_FROM`). `MAIL_PROVIDER=console` or `MAIL_PROVIDER=resend` forces one or the other.
 
-The edit page signs visitors in with Firebase **anonymous auth**, and the database rules
-(`speakerInvites` and `speakerGrants` in `database.rules.json`) only let a signed-in user edit a speaker after
-presenting a valid token. So this needs:
+The edit page signs visitors in with Firebase **anonymous auth** and records a grant under `speakerGrants` so
+their changes can be logged in `editLog`. Profile saves (`POST /api/speaker-edit/<token>/profile`), photo
+uploads (`POST /api/speaker-edit/<token>/photo`), and session saves
+(`POST /api/speaker-edit/<token>/sessions/<key>`) all go through the server, which checks the invite token and
+writes with its App Hosting service account. This lets the server lock a speaker's **bio** and each session's
+**title** starting 1 day after the talk concludes (admins can still edit them anytime), while leaving session
+descriptions and other profile fields editable. So this needs:
 
 - Anonymous sign-in enabled in the Firebase console (Authentication → Sign-in method → Anonymous), once per
   year's project.
 - The database rules deployed (see [How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
-Speakers upload their photo through the server (`POST /api/speaker-edit/<token>/photo`), because the Storage
-rules only let admins upload. The server checks the token and writes the file to
-`devfest<year>/speakers/<key>/` with its App Hosting service account, which needs permission to create objects
-in the bucket. If uploads fail with a Storage 403 in the App Hosting logs, grant it:
+For photo uploads, the App Hosting service account also needs permission to create objects in the Storage
+bucket. If uploads fail with a Storage 403 in the App Hosting logs, grant it:
 
 ```bash
 gcloud storage buckets add-iam-policy-binding gs://devfestmn-2026.firebasestorage.app --member=serviceAccount:firebase-app-hosting-compute@devfestmn-2026.iam.gserviceaccount.com --role=roles/storage.objectCreator
 ```
 
-Locally there are no Google credentials, so to try uploads run the server with
-`FIREBASE_DATABASE_EMULATOR_HOST` and `FIREBASE_STORAGE_EMULATOR_HOST` pointing at the emulators.
+Locally there are no Google credentials, so to try profile saves, session saves, or photo uploads, run the
+server with `FIREBASE_DATABASE_EMULATOR_HOST` (and `FIREBASE_STORAGE_EMULATOR_HOST` for photos) pointing at
+the emulators.
 
-Speakers can also edit the **title and description** of each session they're on, from the same page. They can't
-create or publish sessions or change anything else (time, room, length, track, notes or who's presenting).
-The database rules can't tell who presents a session (its
-speakers are stored under push IDs), so these saves go through the server
-(`POST /api/speaker-edit/<token>/sessions/<key>`), which checks the speaker is on that session and writes only
-those two fields with its service account. Locally, set `FIREBASE_DATABASE_EMULATOR_HOST` to try it.
-
-To revoke a link, delete its entry under `devfest<year>/speakerInvites` in the Realtime Database console. Anyone
-who already opened it keeps access until you also delete their entry under `devfest<year>/speakerGrants`.
+To revoke a link, delete its entry under `devfest<year>/speakerInvites` in the Realtime Database console;
+subsequent server saves are rejected right away.
 
 ### Edit log: who changed a speaker or session
 

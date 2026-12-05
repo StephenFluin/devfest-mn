@@ -107,13 +107,7 @@
       "speakers": {
         ".read": true,
         ".indexOn": "name",
-        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
-        "$speaker_id": {
-          ".write": "$year.matches(/^devfest[0-9]{4}$/) && data.exists() && newData.exists() && root.child($year+'/speakerGrants/'+auth.uid+'/speaker').val() === $speaker_id",
-          "published": {
-            ".validate": "root.child('admin/'+auth.uid).exists() || newData.val() === data.val()"
-          }
-        }
+        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()"
       },
       "speakerInvites": {
         ".read": "root.child('admin/'+auth.uid).exists()",

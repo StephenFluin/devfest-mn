@@ -3,14 +3,15 @@ import { FormsModule } from '@angular/forms';
 
 import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
+import { tickingClock } from '../shared/server-clock';
 import { formChanged } from '../shared/unsaved-changes';
-import { SESSION_LIMITS } from './speaker-session-edit';
+import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
 
 /**
  * An invited speaker's sessions on their edit page. They can change each session's title and
- * description; when and where it is, its track and who's presenting are shown but stay with the
- * organizers. Saves go through the server, which checks the invite (see /api/speaker-edit in
- * server.ts).
+ * description (titles lock 1 day after the talk concludes); when and where it is, its track and
+ * who's presenting are shown but stay with the organizers. Saves go through the server, which
+ * checks the invite and lock window (see /api/speaker-edit in server.ts).
  */
 @Component({
   selector: 'app-speaker-sessions',
@@ -22,9 +23,16 @@ import { SESSION_LIMITS } from './speaker-session-edit';
           <input
             [name]="'title-' + session.$key"
             [(ngModel)]="session.title"
-            required
+            [required]="!titleLocked(session)"
+            [disabled]="titleLocked(session)"
             [maxlength]="limits.title"
         /></label>
+        @if (titleLocked(session)) {
+          <p class="muted field-note">
+            This session's title is locked now that your talk has concluded. To change it, email
+            <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
+          </p>
+        }
         <label
           >Description (Markdown)
           <textarea
@@ -91,6 +99,15 @@ import { SESSION_LIMITS } from './speaker-session-edit';
       font: inherit;
       padding: 6px;
     }
+    input:disabled,
+    textarea:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .field-note {
+      margin: -8px 0 16px;
+      font-size: 0.9em;
+    }
     dt {
       font-weight: bold;
     }
@@ -105,6 +122,7 @@ import { SESSION_LIMITS } from './speaker-session-edit';
 })
 export class SpeakerSessionsComponent {
   ds = inject(DataService);
+  private now = tickingClock();
   readonly speakerKey = input.required<string>();
   readonly token = input.required<string>();
 
@@ -119,9 +137,18 @@ export class SpeakerSessionsComponent {
 
   private originals = computed(() => this.ds.sessionsFor(this.speakerKey(), { unpublished: true }));
 
+  /** True starting 1 day after the session concludes, when the speaker can no longer change its title. */
+  titleLocked(session: Session): boolean {
+    return isSessionTitleLocked(session, this.ds.schedule(), this.now());
+  }
+
   hasUnsavedChanges() {
     const originals = this.originals();
-    return this.sessions().some((session, index) => formChanged(originals[index], session));
+    return this.sessions().some((session, index) => {
+      const original = originals[index];
+      if (!this.titleLocked(session)) return formChanged(original, session);
+      return formChanged({ ...original, title: undefined }, { ...session, title: undefined });
+    });
   }
 
   /** The other speakers' names, if the session has any. */
@@ -137,13 +164,17 @@ export class SpeakerSessionsComponent {
     this.saving.set(session.$key);
     this.setStatus(session, '');
     const before = this.originals().find((original) => original.$key === session.$key);
+    const locked = this.titleLocked(session);
+    const payload = locked
+      ? { description: session.description }
+      : { title: session.title, description: session.description };
     try {
       const response = await fetch(
         `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: session.title, description: session.description }),
+          body: JSON.stringify(payload),
         },
       );
       const result = await response.json().catch(() => ({}));
@@ -158,7 +189,10 @@ export class SpeakerSessionsComponent {
         session.$key,
         'update',
         before,
-        { title: session.title?.trim(), description: session.description?.trim() },
+        {
+          ...(locked ? {} : { title: session.title?.trim() }),
+          description: session.description?.trim(),
+        },
         this.speakerKey(),
       );
     } catch (err) {
