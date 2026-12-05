@@ -87,23 +87,23 @@ describe('calendarEvent', () => {
   };
 
   it('is null until the schedule is announced', () => {
-    expect(calendarEvent(talk, [talk, next], false)).toBeNull();
+    expect(calendarEvent(talk, [talk, next], false, 5)).toBeNull();
   });
 
   it('is null for a session with no title or no time yet', () => {
-    expect(calendarEvent({ ...talk, startTime: undefined }, [talk], true)).toBeNull();
-    expect(calendarEvent({ ...talk, title: '' }, [talk], true)).toBeNull();
+    expect(calendarEvent({ ...talk, startTime: undefined }, [talk], true, 5)).toBeNull();
+    expect(calendarEvent({ ...talk, title: '' }, [talk], true, 5)).toBeNull();
   });
 
   it('runs from the session start to the next session in its room', () => {
-    const event = calendarEvent(talk, [talk, next], true);
+    const event = calendarEvent(talk, [talk, next], true, 5);
     expect(event.start.toISOString()).toBe(new Date(at('13:40')).toISOString());
     expect(event.end.toISOString()).toBe(new Date(at('14:20')).toISOString());
   });
 
   it('names the room and venue, and links back to the session page', () => {
     const url = `${environment.siteUrl}/schedule/abc123/agents-and-you`;
-    expect(calendarEvent(talk, [talk], true)).toMatchObject({
+    expect(calendarEvent(talk, [talk], true, 5)).toMatchObject({
       uid: 'abc123@devfest.mn',
       title: `Agents and You · DevFestMN ${environment.year}`,
       location: `Schulze 127, ${environment.venueName}, ${environment.venueAddress}`,

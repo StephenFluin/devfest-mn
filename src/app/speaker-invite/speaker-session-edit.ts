@@ -1,5 +1,5 @@
 import type { Session } from '../shared/data.service';
-import { sessionEnd } from '../shared/event-data';
+import { DEFAULT_TRAVEL_MINUTES, sessionEnd } from '../shared/event-data';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import type { UntypedJson } from '../shared/untyped-json';
 
@@ -34,7 +34,11 @@ export const SPEAKER_LIMITS: Record<(typeof SPEAKER_EDITABLE)[number], number> =
   mastodon: 150,
 };
 
-/** How long after a talk concludes before its title and the speaker's bio are locked (1 day). */
+/**
+ * How long after a talk concludes before its title and the speaker's bio are locked (1 day). The lock
+ * is a day out, so a talk's end here uses the default travel time rather than the admin setting: a
+ * few minutes either way doesn't matter, and the browser and server agree without reading settings.
+ */
 export const POST_TALK_LOCK_MS = 24 * 60 * 60 * 1000;
 
 /** Database keys of sessions, as pushed by the admin. */
@@ -55,7 +59,7 @@ export function sessionTitleLockTime(
 ): Date | null {
   if (!session) return null;
   const published = schedule.filter((item) => item.published);
-  const end = sessionEnd(session, published.length ? published : schedule);
+  const end = sessionEnd(session, published.length ? published : schedule, DEFAULT_TRAVEL_MINUTES);
   return end ? new Date(end.getTime() + POST_TALK_LOCK_MS) : null;
 }
 
@@ -87,7 +91,7 @@ export function speakerBioLockTime(
   const endContext = published.length ? published : schedule;
   let latestEnd: number | null = null;
   for (const session of relevant) {
-    const end = sessionEnd(session, endContext);
+    const end = sessionEnd(session, endContext, DEFAULT_TRAVEL_MINUTES);
     if (!end) return null;
     latestEnd = latestEnd === null ? end.getTime() : Math.max(latestEnd, end.getTime());
   }

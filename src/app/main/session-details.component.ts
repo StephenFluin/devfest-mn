@@ -220,7 +220,7 @@ export class SessionDetailsComponent {
     const session = this.session();
     if (!session?.startTime) return '';
     const start = this.ds.customDateFormatter(session.startTime);
-    const end = sessionEnd(session, this.ds.publishedSchedule());
+    const end = sessionEnd(session, this.ds.publishedSchedule(), this.ds.travelMinutes());
     return end ? `${start} – ${this.ds.customDateFormatter(end)}` : start;
   });
 
@@ -233,7 +233,13 @@ export class SessionDetailsComponent {
   calendar = computed(() => {
     const session = this.session();
     const event =
-      session && calendarEvent(session, this.ds.publishedSchedule(), this.ds.showSchedule());
+      session &&
+      calendarEvent(
+        session,
+        this.ds.publishedSchedule(),
+        this.ds.showSchedule(),
+        this.ds.travelMinutes(),
+      );
     return event && { google: googleCalendarUrl(event), ics: icsPath(session) };
   });
 

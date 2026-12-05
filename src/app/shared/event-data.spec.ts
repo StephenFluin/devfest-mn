@@ -7,6 +7,9 @@ import {
   formatMinnesotaTime,
   scheduledSessionEvents,
   sessionEnd,
+  travelMinutes,
+  DEFAULT_TRAVEL_MINUTES,
+  MAX_TRAVEL_MINUTES,
   sessionEvent,
   withOffset,
 } from './event-data';
@@ -77,8 +80,8 @@ describe('sessionEnd', () => {
     room: string,
     more: Partial<Session> = {},
   ): Session => ({ $key, title: $key, room, startTime: time && at(time), ...more });
-  const ends = (session: Session, schedule: Session[]) =>
-    sessionEnd(session, schedule)?.toISOString();
+  const ends = (session: Session, schedule: Session[], travelMinutes = 5) =>
+    sessionEnd(session, schedule, travelMinutes)?.toISOString();
   const iso = (time: string) => new Date(at(time)).toISOString();
 
   it('is an hour after the start when nothing follows', () => {
@@ -159,6 +162,13 @@ describe('sessionEnd', () => {
       expect(ends(registration, [registration, welcome])).toBe(iso('09:00'));
     });
 
+    it('ends as many minutes early as the setting says, or not at all at 0', () => {
+      const first = talk('first', '09:15', 'Auditorium', by);
+      const next = talk('next', '09:55', 'Auditorium', by);
+      expect(ends(first, [first, next], 10)).toBe(iso('09:45'));
+      expect(ends(first, [first, next], 0)).toBe(iso('09:55'));
+    });
+
     it("doesn't shorten a talk with nothing right after it", () => {
       const first = talk('first', '09:15', 'Auditorium', by);
       const later = talk('later', '10:35', 'Auditorium', by);
@@ -167,8 +177,22 @@ describe('sessionEnd', () => {
   });
 
   it('is null without a start time, or with one that is not a date', () => {
-    expect(sessionEnd(talk('unscheduled', undefined, 'Auditorium'), [])).toBeNull();
-    expect(sessionEnd({ $key: 'bad', startTime: 'tomorrow-ish' }, [])).toBeNull();
+    expect(sessionEnd(talk('unscheduled', undefined, 'Auditorium'), [], 5)).toBeNull();
+    expect(sessionEnd({ $key: 'bad', startTime: 'tomorrow-ish' }, [], 5)).toBeNull();
+  });
+});
+
+describe('travelMinutes', () => {
+  it('is the saved setting', () => {
+    expect(travelMinutes({ travelMinutes: 10 })).toBe(10);
+    expect(travelMinutes({ travelMinutes: 0 })).toBe(0);
+  });
+
+  it('is the default while unset or not a whole number of minutes in range', () => {
+    expect(travelMinutes({})).toBe(DEFAULT_TRAVEL_MINUTES);
+    expect(travelMinutes({ travelMinutes: -1 })).toBe(DEFAULT_TRAVEL_MINUTES);
+    expect(travelMinutes({ travelMinutes: 2.5 })).toBe(DEFAULT_TRAVEL_MINUTES);
+    expect(travelMinutes({ travelMinutes: MAX_TRAVEL_MINUTES + 1 })).toBe(DEFAULT_TRAVEL_MINUTES);
   });
 });
 
@@ -194,17 +218,22 @@ describe('sessionEvent', () => {
   };
 
   it('is null until the schedule is announced', () => {
-    expect(sessionEvent(talk, [talk, next], lookup, { showSchedule: false })).toBeNull();
+    expect(
+      sessionEvent(talk, [talk, next], lookup, { showSchedule: false, travelMinutes: 5 }),
+    ).toBeNull();
   });
 
   it('is null for a session with no title or no time yet', () => {
-    const announced = { showSchedule: true };
+    const announced = { showSchedule: true, travelMinutes: 5 };
     expect(sessionEvent({ ...talk, startTime: undefined }, [talk], lookup, announced)).toBeNull();
     expect(sessionEvent({ ...talk, title: undefined }, [talk], lookup, announced)).toBeNull();
   });
 
   it('describes the session with its times in Minneapolis time and its room at the venue', () => {
-    const event = sessionEvent(talk, [talk, next], lookup, { showSchedule: true });
+    const event = sessionEvent(talk, [talk, next], lookup, {
+      showSchedule: true,
+      travelMinutes: 5,
+    });
     expect(event).toMatchObject({
       '@type': 'Event',
       '@id': `${environment.siteUrl}/schedule/abc123/agents-and-you#event`,
@@ -216,7 +245,7 @@ describe('sessionEvent', () => {
   });
 
   it('names only published speakers as performers', () => {
-    const event = sessionEvent(talk, [talk], lookup, { showSchedule: true });
+    const event = sessionEvent(talk, [talk], lookup, { showSchedule: true, travelMinutes: 5 });
     expect(event.performer).toEqual([
       {
         '@type': 'Person',
@@ -227,8 +256,12 @@ describe('sessionEvent', () => {
   });
 
   it('points back to the conference only on its own page', () => {
-    const nested = sessionEvent(talk, [talk], lookup, { showSchedule: true });
-    const own = sessionEvent(talk, [talk], lookup, { showSchedule: true, standalone: true });
+    const nested = sessionEvent(talk, [talk], lookup, { showSchedule: true, travelMinutes: 5 });
+    const own = sessionEvent(talk, [talk], lookup, {
+      showSchedule: true,
+      travelMinutes: 5,
+      standalone: true,
+    });
     expect(nested).not.toHaveProperty('superEvent');
     expect(own.superEvent).toMatchObject({ '@id': EVENT_ID });
   });
@@ -245,7 +278,7 @@ describe('scheduledSessionEvents', () => {
   };
   const unscheduled: Session = { $key: 'c', title: 'Someday', room: 'Auditorium' };
   const names = (sessions: Session[], showSchedule = true) =>
-    scheduledSessionEvents(sessions, () => undefined, showSchedule).map((event) => event.name);
+    scheduledSessionEvents(sessions, () => undefined, showSchedule, 5).map((event) => event.name);
 
   it('lists sessions in schedule order', () => {
     expect(names([second, first])).toEqual(['First', 'Second']);
