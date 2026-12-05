@@ -105,7 +105,7 @@
               mat-stroked-button
               type="button"
               [disabled]="
-                creatingInvite() ||
+                inviteBusy() ||
                 invites.isLoading() ||
                 !speaker.name?.trim() ||
                 !inviteEmail.trim() ||
@@ -117,14 +117,10 @@
             </button>
           </div>
         }
+        @let edit = inviteEdit();
         @for (invite of invites.value(); track invite.$key) {
-          <p class="share">
-            <span class="muted">
-              Edit link for {{ invite.name }} &lt;{{ invite.email }}&gt;
-              @if (invite.emailedAt) {
-                (emailed {{ invite.emailedAt | date: 'short' }})
-              }
-            </span>
+          <div class="share">
+            <span class="muted">Private edit link for {{ invite.name }}</span>
             <span class="link-row">
               <a [href]="inviteLink(invite.$key)">{{ inviteLink(invite.$key) }}</a>
               <app-copy-button
@@ -132,12 +128,71 @@
                 [label]="'Copy edit link for ' + invite.name"
               />
             </span>
+            <div class="session-actions">
+              @if (edit?.invite.$key === invite.$key) {
+                <mat-form-field>
+                  <mat-label>Speaker email</mat-label>
+                  <input
+                    matInput
+                    type="email"
+                    email
+                    required
+                    [(ngModel)]="edit.email"
+                    #address="ngModel"
+                    [disabled]="inviteBusy()"
+                    (keydown.enter)="$event.preventDefault(); address.valid && saveInviteEmail()"
+                  />
+                  @if (address.invalid) {
+                    <mat-error>Enter a valid email address.</mat-error>
+                  }
+                </mat-form-field>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="inviteBusy() || address.invalid || edit.email.trim() === invite.email"
+                  (click)="saveInviteEmail()"
+                >
+                  Save email
+                </button>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="inviteBusy()"
+                  (click)="inviteEdit.set(null); inviteStatus.set('')"
+                >
+                  Cancel
+                </button>
+              } @else {
+                <span>Speaker email {{ invite.email }}</span>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="inviteBusy() || invites.isLoading() || !!edit"
+                  (click)="editInviteEmail(invite)"
+                >
+                  Edit email
+                </button>
+              }
+            </div>
             <span>
-              <button mat-button type="button" (click)="resendInvite(invite.$key)">
+              <button
+                mat-button
+                type="button"
+                [disabled]="inviteBusy() || invites.isLoading() || !!edit"
+                (click)="resendInvite(invite.$key)"
+              >
                 {{ invite.emailedAt ? 'Email it again' : 'Email invite' }}
               </button>
+              @if (invite.emailedAt) {
+                <span class="muted">(last invite sent {{ invite.emailedAt | date: 'short' }})</span>
+              }
               @if (speaker.published) {
-                <button mat-button type="button" (click)="emailKit(invite.$key)">
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="inviteBusy() || invites.isLoading() || !!edit"
+                  (click)="emailKit(invite.$key)"
+                >
                   Email their share kit
                 </button>
                 @if (invite.kitEmailedAt) {
@@ -145,7 +200,7 @@
                 }
               }
             </span>
-          </p>
+          </div>
         }
       }
       @if (invites.error()) {
@@ -252,7 +307,7 @@
     }
 
     <div class="actions sticky">
-      <button mat-flat-button type="submit">
+      <button mat-flat-button type="submit" [disabled]="!!inviteEdit() || inviteBusy()">
         {{ speaker.$key ? 'Save speaker' : 'Create speaker' }}
       </button>
       <a mat-button routerLink="/speakers">Cancel</a>
