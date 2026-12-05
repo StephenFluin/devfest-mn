@@ -67,6 +67,12 @@ describe('reviewsOpen', () => {
     expect(reviewsOpen(talk, start + 30 * 86_400_000)).toBe(true);
   });
 
+  it('interprets zoneless start times in Minneapolis time regardless of local timezone', () => {
+    const zoneless = { startTime: '2026-12-05T10:00', speakers: talk.speakers };
+    expect(reviewsOpen(zoneless, start - 1)).toBe(false);
+    expect(reviewsOpen(zoneless, start)).toBe(true);
+  });
+
   it('stays closed for a session with no usable start time', () => {
     expect(reviewsOpen({ speakers: talk.speakers }, start)).toBe(false);
     expect(reviewsOpen({ ...talk, startTime: 'soon' }, start)).toBe(false);
