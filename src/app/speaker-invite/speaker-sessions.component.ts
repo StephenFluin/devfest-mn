@@ -3,14 +3,15 @@ import { FormsModule } from '@angular/forms';
 
 import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
+import { tickingClock } from '../shared/server-clock';
 import { formChanged, mergeDraftList } from '../shared/unsaved-changes';
-import { SESSION_LIMITS } from './speaker-session-edit';
+import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
 
 /**
  * An invited speaker's sessions on their edit page. They can change each session's title and
- * description; when and where it is, its track and who's presenting are shown but stay with the
- * organizers. Saves go through the server, which checks the invite (see /api/speaker-edit in
- * server.ts).
+ * description (titles lock 1 day after the talk concludes); when and where it is, its track and
+ * who's presenting are shown but stay with the organizers. Saves go through the server, which
+ * checks the invite and lock window (see /api/speaker-edit in server.ts).
  */
 @Component({
   selector: 'app-speaker-sessions',
@@ -22,9 +23,16 @@ import { SESSION_LIMITS } from './speaker-session-edit';
           <input
             [name]="'title-' + session.$key"
             [(ngModel)]="session.title"
-            required
+            [required]="!titleLocked(session)"
+            [disabled]="titleLocked(session)"
             [maxlength]="limits.title"
         /></label>
+        @if (titleLocked(session)) {
+          <p class="muted field-note">
+            This session's title is locked now that your talk has concluded. To change it, email
+            <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
+          </p>
+        }
         <label
           >Description (Markdown)
           <textarea
@@ -91,6 +99,15 @@ import { SESSION_LIMITS } from './speaker-session-edit';
       font: inherit;
       padding: 6px;
     }
+    input:disabled,
+    textarea:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .field-note {
+      margin: -8px 0 16px;
+      font-size: 0.9em;
+    }
     dt {
       font-weight: bold;
     }
@@ -105,6 +122,7 @@ import { SESSION_LIMITS } from './speaker-session-edit';
 })
 export class SpeakerSessionsComponent {
   ds = inject(DataService);
+  private now = tickingClock();
   readonly speakerKey = input.required<string>();
   readonly token = input.required<string>();
 
@@ -125,9 +143,18 @@ export class SpeakerSessionsComponent {
     computation: (next, previous) => mergeDraftList(previous?.source, previous?.value, next),
   });
 
+  /** True starting 1 day after the session concludes, when the speaker can no longer change its title. */
+  titleLocked(session: Session): boolean {
+    return isSessionTitleLocked(session, this.ds.schedule(), this.now());
+  }
+
   hasUnsavedChanges() {
     const originals = this.originals();
-    return this.sessions().some((session, index) => formChanged(originals[index], session));
+    return this.sessions().some((session, index) => {
+      const original = originals[index];
+      if (!this.titleLocked(session)) return formChanged(original, session);
+      return formChanged({ ...original, title: undefined }, { ...session, title: undefined });
+    });
   }
 
   /** The other speakers' names, if the session has any. */
@@ -143,24 +170,24 @@ export class SpeakerSessionsComponent {
     this.saving.set(session.$key);
     this.setStatus(session, '');
     const before = this.originals().find((original) => original.$key === session.$key);
-    const title = session.title?.trim() ?? '';
+    const locked = this.titleLocked(session);
     const description = session.description?.trim() || undefined;
-    // Sync trimmed values onto the working copy so it matches the saved record when RTDB echoes.
-    session.title = title;
-    session.description = description;
+    const payload = locked ? { description } : { title: session.title?.trim() ?? '', description };
     try {
       const response = await fetch(
         `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, description }),
+          body: JSON.stringify(payload),
         },
       );
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.error ?? `Saving failed (${response.status})`);
       }
+      // Sync trimmed values onto the working copy so it matches the saved record when RTDB echoes.
+      Object.assign(session, payload);
       this.setStatus(session, 'Saved. Thanks!');
       // The server made the change; the edit log entry comes from here, where it's known who's
       // signed in. Trimmed like the server trims them, so stray spaces aren't logged as a change.
@@ -169,7 +196,7 @@ export class SpeakerSessionsComponent {
         session.$key,
         'update',
         before,
-        { title, description },
+        payload,
         this.speakerKey(),
       );
     } catch (err) {
