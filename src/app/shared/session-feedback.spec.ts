@@ -58,7 +58,7 @@ describe('summarizeFeedback', () => {
 });
 
 describe('reviewsOpen', () => {
-  const talk = { startTime: '2026-12-05T10:00:00-06:00' };
+  const talk = { startTime: '2026-12-05T10:00:00-06:00', speakers: { a: 'ada' } };
   const start = Date.parse(talk.startTime);
 
   it('opens the moment the session starts and stays open', () => {
@@ -68,8 +68,13 @@ describe('reviewsOpen', () => {
   });
 
   it('stays closed for a session with no usable start time', () => {
-    expect(reviewsOpen({}, start)).toBe(false);
-    expect(reviewsOpen({ startTime: 'soon' }, start)).toBe(false);
+    expect(reviewsOpen({ speakers: talk.speakers }, start)).toBe(false);
+    expect(reviewsOpen({ ...talk, startTime: 'soon' }, start)).toBe(false);
     expect(reviewsOpen(undefined, start)).toBe(false);
+  });
+
+  it('stays closed for a session with no speakers, like lunch', () => {
+    expect(reviewsOpen({ startTime: talk.startTime }, start)).toBe(false);
+    expect(reviewsOpen({ startTime: talk.startTime, speakers: {} }, start)).toBe(false);
   });
 });

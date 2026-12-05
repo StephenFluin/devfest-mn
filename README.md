@@ -291,7 +291,7 @@ database rules deployed.
 Two things happen by themselves, with nothing to switch:
 
 - **Session reviews** open for each session the moment it starts (by its start time, so a session with no time
-  can't be reviewed) and stay open. Signed-in attendees can then give up to three star ratings (speaker,
+  can't be reviewed) and stay open. Sessions with no speakers, like registration and lunch, aren't reviewed. Signed-in attendees can then give up to three star ratings (speaker,
   content, and whether they'd recommend it) and a comment, from the session's page.
 - **Venue, parking, and survey details** on the home page show by date, from the day before the event to a few
   days after (`src/app/shared/day-of.ts`).

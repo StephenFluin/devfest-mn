@@ -66,9 +66,14 @@ export function summarizeFeedback(
 
 /**
  * Whether attendees can review a session: from the moment it starts, with no end. A session with
- * no start time can't be reviewed.
+ * no start time can't be reviewed, and neither can one with no speakers (registration, lunch),
+ * since there's no talk to rate.
  */
-export function reviewsOpen(session: Pick<Session, 'startTime'> | undefined, now: number) {
+export function reviewsOpen(
+  session: Pick<Session, 'startTime' | 'speakers'> | undefined,
+  now: number,
+) {
   const start = session?.startTime ? Date.parse(session.startTime) : NaN;
-  return now >= start;
+  const hasSpeakers = Object.values(session?.speakers ?? {}).some((speaker) => !!speaker);
+  return hasSpeakers && now >= start;
 }
