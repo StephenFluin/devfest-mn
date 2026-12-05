@@ -20,25 +20,15 @@ import { SpeakerKitComponent } from './speaker-kit.component';
 import { SpeakerSessionsComponent } from './speaker-sessions.component';
 import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/unsaved-changes';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
-
-/** Fields a speaker may edit on their own profile. Publishing stays with the organizers. */
-const EDITABLE = [
-  'name',
-  'bio',
-  'company',
-  'twitter',
-  'imageUrl',
-  'website',
-  'linkedin',
-  'bluesky',
-  'mastodon',
-] as const;
+import { tickingClock } from '../shared/server-clock';
+import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-session-edit';
 
 /**
  * The page behind a speaker's invite link. Anyone with the link can edit that one speaker: the
  * visitor signs in anonymously (unless already signed in), then records a grant at
- * speakerGrants/<uid>, which the database rules only accept with a real invite token. Their sessions'
- * titles and descriptions are edited below the profile, through the server.
+ * speakerGrants/<uid> so their edits can be logged in editLog. Profile saves, photo uploads, and
+ * session edits go through the server, which checks the invite token and locks the speaker's bio
+ * and session titles 1 day after the talk concludes.
  */
 @Component({
   template: `
@@ -78,12 +68,30 @@ const EDITABLE = [
               profile appears on the site once we publish your session.
             </p>
             <form (ngSubmit)="save(speaker)">
-              <label>Name <input name="name" [(ngModel)]="speaker.name" required /></label>
+              <label
+                >Name
+                <input name="name" [(ngModel)]="speaker.name" required [maxlength]="limits.name"
+              /></label>
               <label
                 >Bio (Markdown)
-                <textarea name="bio" [(ngModel)]="speaker.bio" rows="8"></textarea>
+                <textarea
+                  name="bio"
+                  [(ngModel)]="speaker.bio"
+                  rows="8"
+                  [disabled]="bioLocked()"
+                  [maxlength]="limits.bio"
+                ></textarea>
               </label>
-              <label>Company <input name="company" [(ngModel)]="speaker.company" /></label>
+              @if (bioLocked()) {
+                <p class="muted field-note">
+                  Your bio is locked now that your talk has concluded. To make a change, email
+                  <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
+                </p>
+              }
+              <label
+                >Company
+                <input name="company" [(ngModel)]="speaker.company" [maxlength]="limits.company"
+              /></label>
               <label
                 >Photo (PNG, JPEG or WebP, under 5 MB)
                 <input
@@ -99,24 +107,46 @@ const EDITABLE = [
                 <img class="preview" [src]="speaker.imageUrl" alt="Your photo" />
               }
               <label
-                >Or a photo URL <input name="imageUrl" type="url" [(ngModel)]="speaker.imageUrl"
+                >Or a photo URL
+                <input
+                  name="imageUrl"
+                  type="url"
+                  [(ngModel)]="speaker.imageUrl"
+                  [maxlength]="limits.imageUrl"
               /></label>
               <fieldset class="links">
                 <legend>Where people can find you (all optional)</legend>
                 <label
-                  >Website <input name="website" type="url" [(ngModel)]="speaker.website"
+                  >Website
+                  <input
+                    name="website"
+                    type="url"
+                    [(ngModel)]="speaker.website"
+                    [maxlength]="limits.website"
                 /></label>
                 <label
                   >LinkedIn profile URL
-                  <input name="linkedin" type="url" [(ngModel)]="speaker.linkedin"
+                  <input
+                    name="linkedin"
+                    type="url"
+                    [(ngModel)]="speaker.linkedin"
+                    [maxlength]="limits.linkedin"
                 /></label>
                 <label
                   >Twitter / X handle
-                  <input name="twitter" [(ngModel)]="speaker.twitter" placeholder="without the @"
+                  <input
+                    name="twitter"
+                    [(ngModel)]="speaker.twitter"
+                    placeholder="without the @"
+                    [maxlength]="limits.twitter"
                 /></label>
                 <label
                   >Bluesky handle
-                  <input name="bluesky" [(ngModel)]="speaker.bluesky" placeholder="you.bsky.social"
+                  <input
+                    name="bluesky"
+                    [(ngModel)]="speaker.bluesky"
+                    placeholder="you.bsky.social"
+                    [maxlength]="limits.bluesky"
                 /></label>
                 <label
                   >Mastodon address
@@ -124,11 +154,12 @@ const EDITABLE = [
                     name="mastodon"
                     [(ngModel)]="speaker.mastodon"
                     placeholder="@you@mastodon.social"
+                    [maxlength]="limits.mastodon"
                 /></label>
               </fieldset>
               <button type="submit" [disabled]="saving()">Save profile</button>
               @if (status(); as status) {
-                <span>{{ status }}</span>
+                <span role="status">{{ status }}</span>
               }
             </form>
             <section class="sessions">
@@ -163,6 +194,18 @@ const EDITABLE = [
       box-sizing: border-box;
       font: inherit;
       padding: 6px;
+    }
+    input:disabled,
+    textarea:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .muted {
+      color: var(--color-text-muted);
+    }
+    .field-note {
+      margin: -8px 0 16px;
+      font-size: 0.9em;
     }
     .links {
       margin: 24px 0;
@@ -199,6 +242,9 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   private authService = inject(AuthService);
   private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
+  private now = tickingClock();
+
+  readonly limits = SPEAKER_LIMITS;
 
   saving = signal(false);
   status = signal('');
@@ -209,6 +255,12 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
     this.access.hasValue()
       ? this.ds.sessionsFor(this.access.value(), { unpublished: true }).length
       : 0,
+  );
+  /** True starting 1 day after the speaker's last talk concludes, locking their bio. */
+  bioLocked = computed(
+    () =>
+      this.access.hasValue() &&
+      isSpeakerBioLocked(this.access.value(), this.ds.schedule(), this.now()),
   );
 
   /** Resolves to the invited speaker's key once this visitor may edit them. */
@@ -249,9 +301,12 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   }
 
   hasUnsavedChanges() {
-    return (
-      formChanged(this.original(), this.speaker()) || !!this.sessionForms()?.hasUnsavedChanges()
-    );
+    const original = this.original();
+    const current = this.speaker();
+    const profileChanged = this.bioLocked()
+      ? formChanged({ ...original, bio: undefined }, { ...current, bio: undefined })
+      : formChanged(original, current);
+    return profileChanged || !!this.sessionForms()?.hasUnsavedChanges();
   }
 
   /**
@@ -293,19 +348,34 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   async save(speaker: Speaker) {
     this.saving.set(true);
     this.status.set('');
+    const before = this.original();
+    const locked = this.bioLocked();
     try {
-      const changes: Speaker = { $key: speaker.$key };
-      for (const field of EDITABLE) {
-        changes[field] = speaker[field]?.trim() || undefined;
+      const payload: Partial<Speaker> = {};
+      for (const field of SPEAKER_EDITABLE) {
+        if (locked && field === 'bio') continue;
+        payload[field] = speaker[field]?.trim() || undefined;
       }
-      changes.twitter = changes.twitter?.replace(/^@/, '') || undefined;
-      changes.bluesky = blueskyHandle(changes.bluesky);
-      changes.mastodon = mastodonAddress(changes.mastodon);
-      await this.ds.save('speakers', changes);
+      payload.twitter = payload.twitter?.replace(/^@/, '') || undefined;
+      payload.bluesky = blueskyHandle(payload.bluesky);
+      payload.mastodon = mastodonAddress(payload.mastodon);
+
+      const response = await fetch(`/api/speaker-edit/${this.token()}/profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error ?? `Saving failed (${response.status})`);
+      }
       this.status.set('Saved. Thanks!');
+      // The server made the change; the edit log entry comes from here, where it's known who's
+      // signed in.
+      void this.ds.recordEdit('speakers', speaker.$key, 'update', before, payload);
     } catch (err) {
       console.error('Unable to save speaker', err);
-      this.status.set('Sorry, saving failed. Please try again.');
+      this.status.set(`Sorry, saving failed: ${err.message}`);
     } finally {
       this.saving.set(false);
     }
