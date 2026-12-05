@@ -245,8 +245,13 @@
           }
         </ul>
         <div class="session-actions">
-          <button mat-stroked-button type="button" (click)="createSession(speaker)">
-            Create New Session
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="creatingSession()"
+            (click)="createSession(speaker)"
+          >
+            {{ creatingSession() ? 'Creating…' : 'Create New Session' }}
           </button>
           @if (otherSessions(speaker.$key); as others) {
             @if (others.length) {
@@ -302,6 +307,7 @@
           [folder]="'devfest' + environment.year + '/speakers/' + speaker.$key"
           [current]="speaker.imageUrl"
           (selected)="speaker.imageUrl = $event"
+          (deleted)="onPhotoDeleted(speaker, $event)"
         />
       } @else {
         <p class="muted">Create the speaker first, then upload their photo.</p>
@@ -320,14 +326,23 @@
     }
 
     <div class="actions sticky">
-      <button mat-flat-button type="submit" [disabled]="!!inviteEdit() || inviteBusy()">
-        {{ speaker.$key ? 'Save speaker' : 'Create speaker' }}
+      <button mat-flat-button type="submit" [disabled]="busy() || !!inviteEdit() || inviteBusy()">
+        {{ saving() ? 'Saving…' : speaker.$key ? 'Save speaker' : 'Create speaker' }}
       </button>
       <a mat-button routerLink="/speakers">Cancel</a>
+      @if (saveError(); as error) {
+        <span class="status error" role="alert">{{ error }}</span>
+      }
       <span class="spacer"></span>
       @if (speaker.$key) {
-        <button mat-stroked-button class="danger" type="button" (click)="delete(speaker)">
-          Delete speaker
+        <button
+          mat-stroked-button
+          class="danger"
+          type="button"
+          [disabled]="busy()"
+          (click)="delete(speaker)"
+        >
+          {{ deleting() ? 'Deleting…' : 'Delete speaker' }}
         </button>
       }
     </div>

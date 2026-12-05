@@ -301,14 +301,15 @@ export class DataService {
     return Object.assign(write, { key: key ? undefined : id });
   }
 
-  delete(path: 'schedule' | 'speakers', item) {
-    console.log('Attempting to delete', item, 'of type', path);
+  delete(path: 'schedule' | 'speakers', item): Promise<void> {
     const itemRef = ref(this.db, `devfest${environment.year}/${path}/${item.$key}`);
     const before = this.stored(path, item.$key) ?? item;
-    remove(itemRef).then(
+    const removal = remove(itemRef);
+    removal.then(
       () => this.recordEdit(path, item.$key, 'delete', before),
-      (err) => console.error('Error deleting', path, item.$key, err),
+      () => {},
     );
+    return removal;
   }
 
   /** Adds a speaker to a session's presenters. */
@@ -322,21 +323,19 @@ export class DataService {
   }
 
   /** Takes a presenter off a session. `entryKey` is their id in the session's speakers map. */
-  deleteSpeakerFromSession(session: Session, entryKey: string) {
+  deleteSpeakerFromSession(session: Session, entryKey: string): Promise<void> {
     const speakerRef = ref(
       this.db,
       `devfest${environment.year}/schedule/${session.$key}/speakers/${entryKey}`,
     );
     const before = this.stored('schedule', session.$key) ?? session;
     const { [entryKey]: _removed, ...speakers } = { ...before.speakers };
-    remove(speakerRef)
-      .then(() => {
-        console.log(`Speaker (${entryKey} deleted from session (${session.$key}) .`);
-        return this.recordEdit('schedule', session.$key, 'update', before, { speakers });
-      })
-      .catch((err) => {
-        console.error('Error deleting speaker from session', err);
-      });
+    const removal = remove(speakerRef);
+    removal.then(
+      () => this.recordEdit('schedule', session.$key, 'update', before, { speakers }),
+      () => {},
+    );
+    return removal;
   }
 
   /** The speaker or session as the live data has it, without waiting for anything to load. */

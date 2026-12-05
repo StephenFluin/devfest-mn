@@ -95,12 +95,16 @@ export class ScheduleComponent {
   }
 
   publish(session: Session) {
-    this.ds.save('schedule', { $key: session.$key, published: true });
+    this.ds
+      .save('schedule', { $key: session.$key, published: true })
+      .catch((err) => console.error('Error publishing session', err));
   }
 
   delete(session: Session) {
     if (!confirm(`Delete "${session.title || 'this session'}"? This can't be undone.`)) return;
-    this.ds.delete('schedule', session);
+    this.ds
+      .delete('schedule', session)
+      .catch((err) => console.error('Error deleting session', err));
   }
 
   constructor() {

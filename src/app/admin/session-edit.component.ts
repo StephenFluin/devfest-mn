@@ -201,30 +201,67 @@ export class SessionEditComponent implements UnsavedChangesForm {
     session.startTime = time ? `${environment.eventDate}T${time}${eventUtcOffset}` : undefined;
   }
 
-  save(session, event?: Event) {
+  saving = signal(false);
+  deleting = signal(false);
+  saveError = signal('');
+  busy = computed(() => this.saving() || this.deleting());
+
+  async save(session: Session, event?: Event) {
     if (event) {
       event.preventDefault();
     }
-    this.finished = true;
-    this.setTime(session, this.timeOf(session.startTime));
-    // null also clears notes saved on the public session before they moved.
-    const { adminNotes, ...publicSession } = session;
-    const saved = this.ds.save('schedule', { ...publicSession, adminNotes: null });
-    const key = session.$key ?? saved.key;
-    set(this.ds.ref(`adminNotes/${key}`), adminNotes || null);
-    this.router.navigateByUrl(this.back.path);
+    if (this.busy()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    try {
+      this.setTime(session, this.timeOf(session.startTime));
+      // null also clears notes saved on the public session before they moved.
+      const { adminNotes, ...publicSession } = session;
+      const saved = this.ds.save('schedule', { ...publicSession, adminNotes: null });
+      const key = session.$key ?? saved.key;
+      await Promise.all([saved, set(this.ds.ref(`adminNotes/${key}`), adminNotes || null)]);
+      this.finished = true;
+      await this.router.navigateByUrl(this.back.path);
+    } catch (err) {
+      console.error('Error saving session', err);
+      this.saveError.set(`Couldn't save the session: ${err.message ?? err}`);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
-  delete(session) {
-    if (!confirm(`Delete "${session.title || 'this session'}"? This can't be undone.`)) return;
-    this.finished = true;
-    this.ds.delete('schedule', session);
-    set(this.ds.ref(`adminNotes/${session.$key}`), null);
-    this.router.navigateByUrl(this.back.path);
+  async delete(session: Session) {
+    if (
+      this.busy() ||
+      !confirm(`Delete "${session.title || 'this session'}"? This can't be undone.`)
+    ) {
+      return;
+    }
+    this.deleting.set(true);
+    this.saveError.set('');
+    try {
+      await Promise.all([
+        this.ds.delete('schedule', session),
+        set(this.ds.ref(`adminNotes/${session.$key}`), null),
+      ]);
+      this.finished = true;
+      await this.router.navigateByUrl(this.back.path);
+    } catch (err) {
+      console.error('Error deleting session', err);
+      this.saveError.set(`Couldn't delete the session: ${err.message ?? err}`);
+    } finally {
+      this.deleting.set(false);
+    }
   }
 
-  deleteSpeakerFromSession(session: Session, speakerKey: string) {
-    this.ds.deleteSpeakerFromSession(session, speakerKey);
+  async deleteSpeakerFromSession(session: Session, speakerKey: string) {
+    this.saveError.set('');
+    try {
+      await this.ds.deleteSpeakerFromSession(session, speakerKey);
+    } catch (err) {
+      console.error('Error deleting speaker from session', err);
+      this.saveError.set(`Couldn't remove the speaker: ${err.message ?? err}`);
+    }
   }
   getValues(obj) {
     return Object.keys(obj).map((key) => obj[key]);
