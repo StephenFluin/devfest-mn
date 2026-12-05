@@ -24,14 +24,37 @@ npm start
 
 Then open http://localhost:4200/. The app reloads automatically when you change a source file.
 
+There's one Firebase project per year and no separate development database, so the app you run locally reads
+and writes the live site's data. Signed in as an admin, a save on your machine is a save on devfest.mn.
+
 ## Contributing
 
-1. Create a branch and make your changes.
-2. Check them locally with `npm start` (and `npm run build` for a production build).
-3. Run `npm test`, `npm run lint` and `npm run format:check`, which CI runs too (see
-   [Tests and CI](#tests-and-ci)).
-4. Open a pull request against `main`.
-5. Once it's approved and merged, the site deploys automatically.
+Every change reaches `main` through a pull request, reviewed by the other active developer. Today that's
+[Stephen Fluin](https://github.com/StephenFluin) and [Lloyd Lentz](https://github.com/lloydlentz).
+
+1. Start from an up-to-date `main`: `git fetch`, then create a branch from `origin/main`. Run `npm ci` so
+   `node_modules` matches the lockfile; when it's behind, the tests fail with "vitest not found" or "a DOM
+   environment is required".
+2. Make your changes, and check anything visible with `npm start` at both phone and desktop widths. Some
+   pages, such as the schedule, have a separate phone layout.
+3. Run what CI runs (see [Tests and CI](#tests-and-ci)), and `npm run format` to fix formatting:
+
+   ```bash
+   npm run lint && npm run format:check && npm test -- --watch=false && npm run build
+   ```
+
+4. Commit with a [Conventional Commits](https://www.conventionalcommits.org) message with a scope, such as
+   `feat(schedule): …` or `fix(admin): …`, saying what changed for the people using the site.
+5. Push and open a pull request against `main`, titled the same way. Say in the description what changed,
+   why, and how you tested it. Assign it to the other developer: Lloyd's pull requests go to Stephen, and
+   Stephen's go to Lloyd.
+
+   ```bash
+   gh pr create --base main --assignee StephenFluin   # or lloydlentz
+   ```
+
+6. Once it's approved and merged, the site deploys automatically. There's no staging site, so `main` is
+   production.
 
 ### Tests and CI
 
@@ -51,6 +74,26 @@ pipeline](https://buildkite.com/stephen-fluin/devfest-mn), which runs three step
 formatting, the unit tests, and a production build. The steps are in `.buildkite/pipeline.yml`. The pipeline
 doesn't deploy anything, and its agents have no Java or Chrome, so it can't run the Firebase emulators or
 browser tests.
+
+### Things to know when changing the code
+
+- **Server-side rendering.** Pages are rendered on the server first, then take over in the browser. Code
+  that needs the browser (`document`, `window`, scrolling, event listeners) runs in `afterNextRender` or
+  `afterRenderEffect`, with `DOCUMENT` injected. Anything that depends on the current time, such as
+  whether the CFP is open, comes from `serverAgreedClock` in `src/app/shared/server-clock.ts`, so the
+  server and the browser render the same page.
+- **Minneapolis time.** Every time on the site is Minneapolis time, whatever the time zone of the computer
+  running the code. Use the helpers in `src/app/shared/event-data.ts`: `eventUtcOffset`,
+  `centralUtcOffset`, and `withOffset` for session start times, since older sessions were saved without a
+  time zone.
+- **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
+  ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
+  views.
+- **Where settings live.** The event date, CFP dates, venue and feature flags are in
+  `src/environments/environment.ts` (see [Yearly updates](#yearly-updates)). Showing the schedule and the
+  Sponsor link are switched from the admin's Site settings page and stored in the database.
+- **Comments and copy.** Comments explain why, in plain language, and exported functions and non-obvious
+  members get doc comments. Text on the site is plain and direct, like the copy already there.
 
 ## How the site is built and deployed
 
