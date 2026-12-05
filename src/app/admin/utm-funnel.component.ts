@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DecimalPipe, PercentPipe } from '@angular/common';
 import { ref } from 'firebase/database';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,7 +8,15 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../realtime-data/auth.service';
 import { DATABASE, objectResource } from '../realtime-data/firebase';
 import { VisitSession } from '../shared/visit-session';
-import { Dimension, funnelRows, totalRow } from './utm-funnel';
+import {
+  DEFAULT_SORT,
+  Dimension,
+  FunnelColumn,
+  funnelRows,
+  nextSort,
+  sortRows,
+  totalRow,
+} from './utm-funnel';
 
 const GROUPINGS: { label: string; dimensions: Dimension[] }[] = [
   { label: 'Source / medium / campaign', dimensions: ['source', 'medium', 'campaign'] },
@@ -95,25 +103,24 @@ const RANGES = [
           <table class="data">
             <thead>
               <tr>
-                @for (d of dimensions(); track d) {
-                  <th scope="col" class="text key" [title]="definitions.credit">{{ d }}</th>
+                @for (d of dimensions(); track d; let i = $index) {
+                  <th scope="col" class="text key" [attr.aria-sort]="ariaSort(i)">
+                    <button type="button" [title]="definitions.credit" (click)="sortBy(i)">
+                      {{ d }}<span aria-hidden="true">{{ arrow(i) }}</span>
+                    </button>
+                  </th>
                 }
-                <th scope="col" [title]="definitions.visit">Visits</th>
-                <th scope="col" [title]="definitions.engaged">Engaged</th>
-                <th scope="col" title="Engaged visits as a share of visits">Engaged %</th>
-                <th scope="col" [title]="definitions.sales">Sales</th>
-                <th scope="col" title="Visits with a ticket sale as a share of visits">Sales %</th>
-                <th scope="col" [title]="definitions.cfp">CFP</th>
-                <th
-                  scope="col"
-                  title="Visits that clicked through to the call for papers form as a share of visits"
-                >
-                  CFP %
-                </th>
+                @for (column of numberColumns; track column.id) {
+                  <th scope="col" [attr.aria-sort]="ariaSort(column.id)">
+                    <button type="button" [title]="column.title" (click)="sortBy(column.id)">
+                      {{ column.label }}<span aria-hidden="true">{{ arrow(column.id) }}</span>
+                    </button>
+                  </th>
+                }
               </tr>
             </thead>
             <tbody>
-              @for (row of rows(); track row.keys.join()) {
+              @for (row of sortedRows(); track row.keys.join()) {
                 <tr>
                   @for (key of row.keys; track $index) {
                     <td class="text">{{ key }}</td>
@@ -166,8 +173,22 @@ const RANGES = [
     .key {
       text-transform: capitalize;
     }
-    [title] {
+    .tile[title] {
       cursor: help;
+    }
+    th button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      cursor: pointer;
+    }
+    th button span {
+      display: inline-block;
+      width: 1em;
+      text-align: right;
     }
     .definitions {
       margin-top: 32px;
@@ -227,6 +248,36 @@ export class UtmFunnelComponent {
     funnelRows(Object.values(this.sessions()), this.dimensions(), this.sinceDay()),
   );
   total = computed(() => totalRow(this.rows()));
+
+  readonly numberColumns: { id: FunnelColumn; label: string; title: string }[] = [
+    { id: 'visits', label: 'Visits', title: DEFINITIONS.visit },
+    { id: 'engaged', label: 'Engaged', title: DEFINITIONS.engaged },
+    { id: 'engagedRate', label: 'Engaged %', title: 'Engaged visits as a share of visits' },
+    { id: 'sales', label: 'Sales', title: DEFINITIONS.sales },
+    { id: 'salesRate', label: 'Sales %', title: 'Visits with a ticket sale as a share of visits' },
+    { id: 'cfp', label: 'CFP', title: DEFINITIONS.cfp },
+    {
+      id: 'cfpRate',
+      label: 'CFP %',
+      title: 'Visits that clicked through to the call for papers form as a share of visits',
+    },
+  ];
+
+  /** Set by clicking a column header. Back to most visits first when the grouping changes its columns. */
+  sort = linkedSignal({ source: this.grouping, computation: () => DEFAULT_SORT });
+  sortedRows = computed(() => sortRows(this.rows(), this.sort()));
+
+  sortBy(column: FunnelColumn) {
+    this.sort.update((current) => nextSort(current, column));
+  }
+  ariaSort(column: FunnelColumn) {
+    if (this.sort().column !== column) return null;
+    return this.sort().descending ? 'descending' : 'ascending';
+  }
+  arrow(column: FunnelColumn) {
+    if (this.sort().column !== column) return '';
+    return this.sort().descending ? '↓' : '↑';
+  }
 
   rate(part: number, whole: number) {
     return whole ? part / whole : 0;
