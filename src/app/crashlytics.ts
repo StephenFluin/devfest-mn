@@ -10,6 +10,7 @@ import {
   provideEnvironmentInitializer,
 } from '@angular/core';
 import { FIREBASE_APP } from './realtime-data/firebase';
+import { reloadIfStale } from './stale-deploy';
 
 const MAX_BUFFERED_ERRORS = 20;
 
@@ -104,6 +105,8 @@ class ReportingErrorHandler extends ErrorHandler {
   private reporter = inject(DEFERRED_CRASHLYTICS);
 
   override handleError(error: unknown) {
+    // A @defer block from an older build (see stale-deploy.ts): load the new build instead.
+    if (reloadIfStale(error)) return;
     super.handleError(error);
     this.reporter.report(error);
   }
