@@ -71,6 +71,7 @@ export class SpeakerFullComponent {
         .map((session) =>
           sessionEvent(session, this.ds.publishedSchedule(), (key) => this.ds.speaker(key), {
             showSchedule: this.ds.showSchedule(),
+            showRegister: this.ds.showRegister(),
             travelMinutes: this.ds.travelMinutes(),
             standalone: true,
           }),
@@ -82,6 +83,7 @@ export class SpeakerFullComponent {
           path,
           this.links().map((link) => link.url),
           events,
+          this.ds.showRegister(),
         ),
       );
     });
@@ -100,7 +102,13 @@ function describe(speaker: Speaker, sessions: Session[]) {
 }
 
 /** The speaker, performing in their scheduled sessions (or the conference, before sessions have times). */
-function personData(speaker: Speaker, path: string, sameAs: string[], sessions: object[]) {
+function personData(
+  speaker: Speaker,
+  path: string,
+  sameAs: string[],
+  sessions: object[],
+  showRegister: boolean,
+) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Person',
@@ -110,6 +118,6 @@ function personData(speaker: Speaker, path: string, sameAs: string[], sessions: 
     ...(speaker.bio && { description: summarize(speaker.bio) }),
     ...(speaker.company && { worksFor: { '@type': 'Organization', name: speaker.company } }),
     ...(sameAs.length && { sameAs }),
-    performerIn: sessions.length ? sessions : conferenceEvent(),
+    performerIn: sessions.length ? sessions : conferenceEvent({ showRegister }),
   };
 }

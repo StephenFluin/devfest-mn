@@ -24,7 +24,6 @@ export const environment = {
     messagingSenderId: '126057052732',
     appId: '1:126057052732:web:dce9551e4bb4ae60c1e139',
   },
-  showRegister: true,
   /** Volunteer sign-up link, shown on the home page FAQ and the CFP page; false until sign-ups open. */
   showVolunteer: 'https://signup.com/go/KNszSDn' as string | false,
   surveyLink: 'https://forms.gle/73k2ZXYqiGpRabkv6',

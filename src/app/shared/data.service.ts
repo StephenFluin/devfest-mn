@@ -127,6 +127,8 @@ export interface Settings {
   showSchedule?: boolean;
   /** Whether the site invites new sponsors (see DataService.showSponsor). On unless set to false. */
   showSponsor?: boolean;
+  /** Whether the site sells tickets (see DataService.showRegister). On unless set to false. */
+  showRegister?: boolean;
   /**
    * Minutes between back-to-back talks for attendees to get to the next one (see sessionEnd).
    * DEFAULT_TRAVEL_MINUTES while unset.
@@ -193,6 +195,12 @@ export class DataService {
    * can't be read.
    */
   showSponsor = computed(() => this.settings().showSponsor !== false);
+
+  /**
+   * Whether the site sells tickets, which admins can switch off from Site settings. Tickets also
+   * stop by themselves after the event day (see ticketsOnSale). On while it's unset or can't be read.
+   */
+  showRegister = computed(() => this.settings().showRegister !== false);
 
   /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
   travelMinutes = computed(() => travelMinutes(this.settings()));

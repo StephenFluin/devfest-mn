@@ -113,12 +113,18 @@ export class ScheduleComponent {
       const events = scheduledSessionEvents(
         this.ds.publishedSchedule(),
         (key) => this.ds.speaker(key),
-        this.ds.showSchedule(),
-        this.ds.travelMinutes(),
+        {
+          showSchedule: this.ds.showSchedule(),
+          showRegister: this.ds.showRegister(),
+          travelMinutes: this.ds.travelMinutes(),
+        },
       );
       this.meta.setStructuredData({
         '@context': 'https://schema.org',
-        ...conferenceEvent(events.length ? { subEvent: events } : {}),
+        ...conferenceEvent(
+          { showRegister: this.ds.showRegister() },
+          events.length ? { subEvent: events } : {},
+        ),
       });
     });
   }

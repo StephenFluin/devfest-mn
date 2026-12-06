@@ -90,8 +90,8 @@ browser tests.
   ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
   views.
 - **Where settings live.** The event date, CFP dates, venue and feature flags are in
-  `src/environments/environment.ts` (see [Yearly updates](#yearly-updates)). Showing the schedule and the
-  Sponsor link are switched from the admin's Site settings page and stored in the database.
+  `src/environments/environment.ts` (see [Yearly updates](#yearly-updates)). Showing the schedule, the
+  Sponsor link, and ticket sales are switched from the admin's Site settings page and stored in the database.
 - **Comments and copy.** Comments explain why, in plain language, and exported functions and non-obvious
   members get doc comments. Text on the site is plain and direct, like the copy already there.
 
@@ -123,7 +123,7 @@ We keep the same codebase every year but move to a new Firebase project.
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
 3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags (`showRegister`, `showVolunteer`, and so on). Ticket buttons and the ticket widget show while `showRegister` is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule and the Sponsor link aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off and the Sponsor link starts on. Session reviews open by themselves as each session starts.
+   feature flags (`showVolunteer` and so on). Ticket buttons and the ticket widget show while the **Sell tickets** switch on Site settings is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, and ticket sales aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off, and the Sponsor link and ticket sales start on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -324,12 +324,19 @@ are, or while the setting is unset, the schedule stays hidden.
 
 ### Getting the site ready for the day of the event
 
-One more switch on Site settings (`/admin/settings`) prepares the site for the day, also with no deploy:
-**Show the Sponsor link**. Switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
+Two more switches on Site settings (`/admin/settings`) prepare the site for the day, also with no deploy.
+
+**Show the Sponsor link**: switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
 home page stops saying sponsorships are available, and `/sponsors` leaves the sitemap. Sponsors' logos stay on
 the home page, and the `/sponsors` page still opens for anyone with the address. It's on until someone switches
 it off. It's stored beside the schedule's switch, at `devfest<year>/settings/showSponsor`, so it needs the same
 database rules deployed.
+
+**Sell tickets** works the same way, at `devfest<year>/settings/showRegister`: switch it off to stop selling
+tickets before the event day ends. The Tickets link leaves the menu, the home page loses its ticket buttons and
+Eventbrite checkout, speaker pages lose their ticket links, and the data for search engines stops offering
+tickets. The `/tickets` page still opens for anyone with the address. It's on until someone switches it off, and
+tickets stop by themselves after 11:59pm Minneapolis time on `eventDate` either way.
 
 ### Travel time between talks
 

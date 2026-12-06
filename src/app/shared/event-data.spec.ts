@@ -24,11 +24,6 @@ describe('centralUtcOffset', () => {
 });
 
 describe('ticketsOnSaleAt', () => {
-  const showRegister = environment.showRegister;
-  afterEach(() => {
-    environment.showRegister = showRegister;
-  });
-
   it('ends at 11:59:59pm Minneapolis time on the event date', () => {
     expect(ticketSalesEnd.toISOString()).toBe(
       new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`).toISOString(),
@@ -36,16 +31,14 @@ describe('ticketsOnSaleAt', () => {
   });
 
   it('sells tickets through the end of the event day and not after', () => {
-    environment.showRegister = true;
     const end = ticketSalesEnd.getTime();
-    expect(ticketsOnSaleAt(end - 86_400_000)).toBe(true);
-    expect(ticketsOnSaleAt(end)).toBe(true);
-    expect(ticketsOnSaleAt(end + 1000)).toBe(false);
+    expect(ticketsOnSaleAt(true, end - 86_400_000)).toBe(true);
+    expect(ticketsOnSaleAt(true, end)).toBe(true);
+    expect(ticketsOnSaleAt(true, end + 1000)).toBe(false);
   });
 
   it('never sells tickets while showRegister is off', () => {
-    environment.showRegister = false;
-    expect(ticketsOnSaleAt(ticketSalesEnd.getTime() - 86_400_000)).toBe(false);
+    expect(ticketsOnSaleAt(false, ticketSalesEnd.getTime() - 86_400_000)).toBe(false);
   });
 });
 
@@ -247,12 +240,16 @@ describe('sessionEvent', () => {
 
   it('is null until the schedule is announced', () => {
     expect(
-      sessionEvent(talk, [talk, next], lookup, { showSchedule: false, travelMinutes: 5 }),
+      sessionEvent(talk, [talk, next], lookup, {
+        showSchedule: false,
+        showRegister: true,
+        travelMinutes: 5,
+      }),
     ).toBeNull();
   });
 
   it('is null for a session with no title or no time yet', () => {
-    const announced = { showSchedule: true, travelMinutes: 5 };
+    const announced = { showSchedule: true, showRegister: true, travelMinutes: 5 };
     expect(sessionEvent({ ...talk, startTime: undefined }, [talk], lookup, announced)).toBeNull();
     expect(sessionEvent({ ...talk, title: undefined }, [talk], lookup, announced)).toBeNull();
   });
@@ -260,6 +257,7 @@ describe('sessionEvent', () => {
   it('describes the session with its times in Minneapolis time and its room at the venue', () => {
     const event = sessionEvent(talk, [talk, next], lookup, {
       showSchedule: true,
+      showRegister: true,
       travelMinutes: 5,
     });
     expect(event).toMatchObject({
@@ -273,7 +271,11 @@ describe('sessionEvent', () => {
   });
 
   it('names only published speakers as performers', () => {
-    const event = sessionEvent(talk, [talk], lookup, { showSchedule: true, travelMinutes: 5 });
+    const event = sessionEvent(talk, [talk], lookup, {
+      showSchedule: true,
+      showRegister: true,
+      travelMinutes: 5,
+    });
     expect(event.performer).toEqual([
       {
         '@type': 'Person',
@@ -283,10 +285,32 @@ describe('sessionEvent', () => {
     ]);
   });
 
+  it('offers tickets only while the site sells them', () => {
+    // Ticket sales also end after the event day, so check on a day they're still open.
+    vi.useFakeTimers();
+    vi.setSystemTime(ticketSalesEnd.getTime() - 86_400_000);
+    try {
+      const open = { showSchedule: true, showRegister: true, travelMinutes: 5, standalone: true };
+      const selling = sessionEvent(talk, [talk], lookup, open);
+      const notSelling = sessionEvent(talk, [talk], lookup, { ...open, showRegister: false });
+      expect(selling).toHaveProperty('offers');
+      expect(selling.superEvent).toHaveProperty('offers');
+      expect(notSelling).not.toHaveProperty('offers');
+      expect(notSelling.superEvent).not.toHaveProperty('offers');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('points back to the conference only on its own page', () => {
-    const nested = sessionEvent(talk, [talk], lookup, { showSchedule: true, travelMinutes: 5 });
+    const nested = sessionEvent(talk, [talk], lookup, {
+      showSchedule: true,
+      showRegister: true,
+      travelMinutes: 5,
+    });
     const own = sessionEvent(talk, [talk], lookup, {
       showSchedule: true,
+      showRegister: true,
       travelMinutes: 5,
       standalone: true,
     });
@@ -306,7 +330,11 @@ describe('scheduledSessionEvents', () => {
   };
   const unscheduled: Session = { $key: 'c', title: 'Someday', room: 'Auditorium' };
   const names = (sessions: Session[], showSchedule = true) =>
-    scheduledSessionEvents(sessions, () => undefined, showSchedule, 5).map((event) => event.name);
+    scheduledSessionEvents(sessions, () => undefined, {
+      showSchedule,
+      showRegister: true,
+      travelMinutes: 5,
+    }).map((event) => event.name);
 
   it('lists sessions in schedule order', () => {
     expect(names([second, first])).toEqual(['First', 'Second']);

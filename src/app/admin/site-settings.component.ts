@@ -6,10 +6,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { DataService, Settings } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
+import { ticketsOnSale } from '../shared/tickets-on-sale';
 
 /**
  * The site-wide settings admins change without a deploy: announcing the schedule, taking down
- * the Sponsor link for the day of the event, and the travel time between back-to-back talks. Also where non-admins land, to be told they aren't one yet.
+ * the Sponsor link for the day of the event, ticket sales, and the travel time between back-to-back
+ * talks. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -91,6 +93,39 @@ import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data
         </mat-slide-toggle>
       </section>
 
+      <section class="card setting" aria-labelledby="tickets-heading">
+        <div>
+          <h3 id="tickets-heading">Tickets</h3>
+          @if (!ds.showRegister()) {
+            <p>
+              <strong>Not selling tickets.</strong> The Tickets link, the home page's ticket buttons
+              and checkout, and the speaker pages' ticket links are gone.
+            </p>
+          } @else if (ticketsOnSale()) {
+            <p>
+              <strong>Selling tickets.</strong> The menu has a Tickets link, the home page has
+              ticket buttons and Eventbrite checkout, and speaker pages link to tickets.
+            </p>
+          } @else {
+            <p>
+              <strong>The event is over.</strong> Tickets stopped selling by themselves after the
+              event day, whatever this switch says.
+            </p>
+          }
+          <p class="muted">
+            Tickets stop by themselves at the end of the event day. Switch this off to stop selling
+            them sooner. Search engines stop being told tickets are available, and
+            <a routerLink="/tickets">/tickets</a> still opens for anyone who has the address.
+          </p>
+        </div>
+        <mat-slide-toggle
+          [checked]="ds.showRegister()"
+          (change)="set('showRegister', $event, ds.showRegister)"
+        >
+          Sell tickets
+        </mat-slide-toggle>
+      </section>
+
       <section class="card setting" aria-labelledby="travel-heading">
         <div>
           <h3 id="travel-heading">Travel time</h3>
@@ -157,6 +192,7 @@ import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data
 export class SiteSettingsComponent {
   auth = inject(AuthService);
   ds = inject(DataService);
+  ticketsOnSale = ticketsOnSale();
 
   /** Published sessions the schedule can't place yet: no start time, or no room unless it's for everyone. */
   unplaced = computed(
@@ -174,7 +210,7 @@ export class SiteSettingsComponent {
 
   /** Saves a switch for everyone right away; `saved` is what the site has now. */
   async set(
-    key: 'showSchedule' | 'showSponsor',
+    key: 'showSchedule' | 'showSponsor' | 'showRegister',
     change: MatSlideToggleChange,
     saved: () => boolean,
   ) {
