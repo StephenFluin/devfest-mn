@@ -111,6 +111,30 @@ export const AdminRoutes: Routes = [
                 path: 'volunteers',
                 loadComponent: () =>
                   import('./volunteers.component').then((m) => m.VolunteersComponent),
+                children: [
+                  { path: '', pathMatch: 'full', redirectTo: 'shifts' },
+                  {
+                    path: 'shifts',
+                    loadComponent: () =>
+                      import('./volunteer-shifts.component').then(
+                        (m) => m.VolunteerShiftsComponent,
+                      ),
+                  },
+                  {
+                    path: 'schedule',
+                    loadComponent: () =>
+                      import('./volunteer-schedule.component').then(
+                        (m) => m.VolunteerScheduleComponent,
+                      ),
+                  },
+                  {
+                    path: 'roster',
+                    loadComponent: () =>
+                      import('./volunteer-roster.component').then(
+                        (m) => m.VolunteerRosterComponent,
+                      ),
+                  },
+                ],
               },
               {
                 path: 'events',

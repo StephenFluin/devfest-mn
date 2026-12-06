@@ -32,7 +32,7 @@ interface Row {
 }
 
 /**
- * People invited by email, for the Admins and Volunteers pages. Someone invited gets access the
+ * People invited by email, for the Admins page. Someone invited gets access the
  * next time they sign in with that Google account (AuthService.claimInvites). Removing someone
  * removes their invite and their record together.
  */
@@ -173,7 +173,7 @@ export class EmailInvitesComponent {
   readonly invitesPath = input.required<string>();
   /** Where people are recorded by uid once they accept, e.g. admin. */
   readonly recordsPath = input.required<string>();
-  /** "admin" or "volunteer", for labels. */
+  /** What the people are, e.g. "admin", for labels. */
   readonly noun = input.required<string>();
   /** Whether people can't remove themselves (admins, so there's always one). */
   readonly protectSelf = input(false);

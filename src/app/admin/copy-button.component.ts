@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
   selector: 'app-copy-button',
   template: `
     <button mat-button type="button" (click)="copy()" [attr.aria-label]="label()">
-      {{ copied() ? 'Copied' : 'Copy' }}
+      {{ copied() ? 'Copied' : caption() }}
     </button>
     <span class="visually-hidden" role="status">{{ copied() ? 'Copied to clipboard' : '' }}</span>
   `,
@@ -30,6 +30,8 @@ export class CopyButtonComponent {
   readonly text = input.required<string>();
   /** What the button does, for screen readers, e.g. "Copy share link". */
   readonly label = input('Copy');
+  /** The button's text until it's clicked, e.g. "Copy emails". */
+  readonly caption = input('Copy');
 
   copied = signal(false);
 

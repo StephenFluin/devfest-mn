@@ -358,6 +358,32 @@ Read reviews in the admin under **Feedback** (`/admin/reports`: every rating and
 **Session scores** (`/admin/session-report`: sessions ranked by their averages). A rating an attendee skipped or
 cleared is left out of that average rather than counted as zero.
 
+### Managing volunteers
+
+Open **Volunteers** at `/admin/volunteers`. Any admin can manage them. The words used here (Volunteer, Role,
+Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md).
+
+- **Shifts** (`/admin/volunteers/shifts`): add the Roles you need people for (Check In, Clean Up, …), then each
+  Role's Shifts: a day, start and end times in Minneapolis time, and how many people are needed. The day starts
+  on `eventDate`, but a Shift can be on any day (setup the night before, for example). Each Role has **Copy
+  emails** for everyone on its Shifts. Changing a Shift's time warns you but keeps everyone on it; deleting a
+  Shift or Role asks first and removes its sign-ups.
+- **Schedule** (`/admin/volunteers/schedule`): every Shift in time order, grouped by day, with who's on it.
+  Shifts still short of people are marked. Add someone by email and name (their phone is optional), or remove
+  them. You're warned, but not stopped, when a Shift is full or the person is on another Shift at the same time.
+  **Copy all emails** copies a comma-separated list ready to paste into Bcc. **Print** gives a day-of sign-in
+  sheet, one page per day, with an Arrived box for each person and blank lines for open places.
+- **Roster** (`/admin/volunteers/roster`): one row per volunteer with their contact details, Shifts, note and
+  when they signed up, sortable by name or date, with **Copy all emails** and **Print**.
+
+The data lives at `devfest<year>/volunteerRoles`, `volunteerShifts`, `volunteerSignups` and `volunteerProfiles`,
+readable and writable only by admins, so it needs the database rules deployed (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)). Those rules also remove the old
+volunteer access list (`devfest<year>/volunteers` and `volunteerEmails`), which let volunteers edit the schedule;
+its leftover data can be deleted by hand from the Firebase console.
+
+The public sign-up page, `/volunteer`, comes in a later change. Until then, add volunteers from the Schedule tab.
+
 ### Managing sponsors
 
 Open **Sponsors** at `/admin/sponsors` to add or edit a sponsor. Enter the sponsor name,

@@ -52,7 +52,7 @@ const NAV = [
           <img src="/a/images/devfestmn-icon.svg" width="40" height="40" alt="" />
           <p class="eyebrow">DevFestMN {{ year }}</p>
           <h1 id="gate-heading">Sign in to the admin</h1>
-          <p class="muted">For DevFestMN organizers and volunteers. Use your Google account.</p>
+          <p class="muted">For DevFestMN organizers. Use your Google account.</p>
           <button
             mat-flat-button
             type="button"
