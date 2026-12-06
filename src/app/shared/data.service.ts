@@ -130,6 +130,11 @@ export interface Settings {
   /** Whether the site sells tickets (see DataService.showRegister). On unless set to false. */
   showRegister?: boolean;
   /**
+   * Whether Volunteers can sign up at /volunteer (see volunteerSignUpsOpenAt). Off unless set to
+   * true, and closed after the event day either way.
+   */
+  volunteerSignUpsOpen?: boolean;
+  /**
    * Minutes between back-to-back talks for attendees to get to the next one (see sessionEnd).
    * DEFAULT_TRAVEL_MINUTES while unset.
    */
@@ -201,6 +206,13 @@ export class DataService {
    * stop by themselves after the event day (see ticketsOnSale). On while it's unset or can't be read.
    */
   showRegister = computed(() => this.settings().showRegister !== false);
+
+  /**
+   * Whether the admins have opened volunteer sign-ups from Site settings. They also close by
+   * themselves after the event day (see volunteerSignUpsOpen).
+   * Off while it's unset or can't be read.
+   */
+  volunteerSignUpsSwitch = computed(() => this.settings().volunteerSignUpsOpen === true);
 
   /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
   travelMinutes = computed(() => travelMinutes(this.settings()));

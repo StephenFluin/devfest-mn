@@ -123,7 +123,7 @@ We keep the same codebase every year but move to a new Firebase project.
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
 3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags (`showVolunteer` and so on). Ticket buttons and the ticket widget show while the **Sell tickets** switch on Site settings is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, and ticket sales aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off, and the Sponsor link and ticket sales start on. Session reviews open by themselves as each session starts.
+   feature flags. Ticket buttons and the ticket widget show while the **Sell tickets** switch on Site settings is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, ticket sales, and volunteer sign-ups aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule and volunteer sign-ups start off, and the Sponsor link and ticket sales start on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -376,13 +376,28 @@ Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md).
 - **Roster** (`/admin/volunteers/roster`): one row per volunteer with their contact details, Shifts, note and
   when they signed up, sortable by name or date, with **Copy all emails** and **Print**.
 
-The data lives at `devfest<year>/volunteerRoles`, `volunteerShifts`, `volunteerSignups` and `volunteerProfiles`,
-readable and writable only by admins, so it needs the database rules deployed (see
+**Volunteers sign up themselves** at `/volunteer` once an admin switches on **Open volunteer sign-ups** on Site
+settings (`/admin/settings`). It's off until someone switches it on, and sign-ups close by themselves after
+11:59pm Minneapolis time on `eventDate`. While it's on, the home page, the ticket page and the call for speakers
+link to `/volunteer`, and it's in the sitemap. Anyone can see the Roles, their Shifts and how full each is ("2 of
+4 filled"), but never who's on them. Signing up takes a Google sign-in. The first time, people give their name,
+an optional phone and an optional note; after that, a Shift takes one tap. A Shift stops taking sign-ups when
+it starts or is full, and nobody can take two Shifts that overlap. Volunteers see their own Shifts at the top
+of the page, with links to add each to Google Calendar or Apple Calendar and Outlook, and can cancel until the
+Shift starts. Someone an admin added by hand sees those Shifts as theirs when they sign in with that email.
+
+Volunteers' sign-ups go through the server (`src/volunteer-routes.ts`), which checks all that and saves with
+its own service account, because the database rules can't count sign-ups or compare times (see
+[docs/adr/0001-volunteer-sign-ups-through-the-server.md](docs/adr/0001-volunteer-sign-ups-through-the-server.md)).
+So with `npm start` locally, `/volunteer` shows the Shifts but can't load the counts or save a sign-up unless
+`FIREBASE_DATABASE_EMULATOR_HOST` points at the Realtime Database emulator.
+
+The data lives at `devfest<year>/volunteerRoles`, `volunteerShifts`, `volunteerSignups` and `volunteerProfiles`.
+Anyone can read Roles and Shifts; only admins can read the sign-ups and profiles, and each volunteer their own
+profile. Admins write it all from the admin. This needs the database rules deployed (see
 [How the site is built and deployed](#how-the-site-is-built-and-deployed)). Those rules also remove the old
 volunteer access list (`devfest<year>/volunteers` and `volunteerEmails`), which let volunteers edit the schedule;
 its leftover data can be deleted by hand from the Firebase console.
-
-The public sign-up page, `/volunteer`, comes in a later change. Until then, add volunteers from the Schedule tab.
 
 ### Managing sponsors
 

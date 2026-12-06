@@ -1,4 +1,6 @@
-import { centralUtcOffset, formatMinnesotaTime } from './event-data';
+import { environment } from '../../environments/environment';
+import type { CalendarEvent } from './calendar';
+import { centralUtcOffset, eventUtcOffset, formatMinnesotaTime } from './event-data';
 
 /**
  * Volunteering: Roles the event needs help with, Shifts of each Role, and the Sign-ups that put
@@ -210,4 +212,132 @@ export function shiftEmails(shiftKeys: string[], signUps: SignUps, profiles: Vol
       volunteersOn(shift, signUps).map((key) => byKey.get(key) ?? key.replace(/,/g, '.')),
     ),
   );
+}
+
+/**
+ * When Volunteers can no longer sign up for anything: the end of the event day, in Minneapolis,
+ * whatever the Site settings switch says.
+ */
+export const volunteerSignUpsClose = new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`);
+
+/** Whether Volunteers can sign up at `now`: while the Site settings switch is on, until the event day ends. */
+export function volunteerSignUpsOpenAt(switchedOn: boolean | undefined, now: number) {
+  return switchedOn === true && now <= volunteerSignUpsClose.getTime();
+}
+
+/** Whether a Shift has started at `now`, so nobody can sign up for it or cancel. */
+export function shiftStarted(shift: Pick<Shift, 'start'>, now: number) {
+  return ms(shift.start) <= now;
+}
+
+/**
+ * Why a Volunteer can't sign up for `shift` themselves, or undefined if they can. `mine` are the
+ * keys of the Shifts they're already on, and `filled` how many people the Shift has. Admins aren't
+ * held to this: they can overfill a Shift or double-book someone, with a warning.
+ */
+export function signUpProblem({
+  shift,
+  shifts,
+  mine,
+  filled,
+  now,
+  roleName,
+}: {
+  shift: Shift;
+  shifts: Shift[];
+  mine: string[];
+  filled: number;
+  now: number;
+  roleName: (key: string) => string;
+}): string | undefined {
+  if (mine.includes(shift.$key)) return "You're already on this shift.";
+  if (shiftStarted(shift, now)) return 'This shift has already started.';
+  if (filled >= shift.needed) return 'This shift is full.';
+  const clash = shifts.find(
+    (other) =>
+      other.$key !== shift.$key && mine.includes(other.$key) && shiftsOverlap(shift, other),
+  );
+  if (clash) {
+    return `It overlaps your ${roleName(clash.role)} shift, ${shortDayLabel(clash.start)}, ${shiftTimes(clash)}.`;
+  }
+  return undefined;
+}
+
+/** The details a Volunteer gives about themselves; their email comes from their Google sign-in. */
+export type VolunteerDetails = Pick<VolunteerProfile, 'name' | 'phone' | 'note'>;
+
+/** The longest name, phone and note, which the database rules also check. */
+export const DETAILS_LIMITS = { name: 100, phone: 40, note: 500 };
+
+/**
+ * A Volunteer's details from a request, trimmed, with an empty phone or note left out, or why
+ * they can't be saved.
+ */
+export function volunteerDetails(body: unknown): { details: VolunteerDetails } | { error: string } {
+  const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const text = (key: keyof typeof DETAILS_LIMITS) => {
+    const value = input[key];
+    return typeof value === 'string' ? value.trim() : value == null ? '' : undefined;
+  };
+  const name = text('name');
+  const phone = text('phone');
+  const note = text('note');
+  if (name === undefined || phone === undefined || note === undefined) {
+    return { error: 'Name, phone and note must be text.' };
+  }
+  if (!name) return { error: 'Enter your name.' };
+  for (const [key, value] of Object.entries({ name, phone, note })) {
+    const limit = DETAILS_LIMITS[key as keyof typeof DETAILS_LIMITS];
+    if (value.length > limit) {
+      return { error: `Your ${key} can be at most ${limit} characters.` };
+    }
+  }
+  return { details: { name, ...(phone && { phone }), ...(note && { note }) } };
+}
+
+/** A Shift as a calendar entry, for the Volunteer's own calendar. */
+export function shiftCalendarEvent(shift: Shift, role: VolunteerRole | undefined): CalendarEvent {
+  const url = `${environment.siteUrl}/volunteer`;
+  return {
+    uid: `volunteer-${shift.$key}@devfest.mn`,
+    title: `${role?.name ?? 'Volunteer'} shift · DevFestMN ${environment.year}`,
+    start: new Date(shift.start),
+    end: new Date(shift.end),
+    location: `${environment.venueName}, ${environment.venueAddress}`,
+    description: [role?.description, `Thanks for volunteering! Your shifts: ${url}`]
+      .filter(Boolean)
+      .join('\n\n'),
+    url,
+  };
+}
+
+/** Where a Shift's calendar file is served (see server.ts), for Apple Calendar and Outlook. */
+export const shiftIcsPath = (shiftKey: string) => `/calendar/volunteer-${shiftKey}.ics`;
+
+/** What /api/volunteer answers: how full each Shift is, and the signed-in Volunteer's own. */
+export interface VolunteerState {
+  /** People on each Shift, by Shift key. Never who they are. */
+  filled: Record<string, number>;
+  /** The signed-in person, when there is one. */
+  me?: {
+    email: string;
+    /** Their details, once they've given them (or an Admin added them). */
+    profile?: VolunteerDetails;
+    /** The keys of the Shifts they're on. */
+    shifts: string[];
+  };
+}
+
+/** How many people are on each Shift. */
+export function fillCounts(signUps: SignUps | null): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(signUps ?? {}).map(([key, people]) => [key, Object.keys(people ?? {}).length]),
+  );
+}
+
+/** The keys of the Shifts a Volunteer is on. */
+export function shiftsOf(volunteer: string, signUps: SignUps | null): string[] {
+  return Object.entries(signUps ?? {})
+    .filter(([, people]) => people?.[volunteer])
+    .map(([key]) => key);
 }

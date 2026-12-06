@@ -1,5 +1,14 @@
+import { environment } from '../../environments/environment';
 import {
   byStart,
+  fillCounts,
+  shiftCalendarEvent,
+  shiftsOf,
+  shiftStarted,
+  signUpProblem,
+  volunteerDetails,
+  volunteerSignUpsClose,
+  volunteerSignUpsOpenAt,
   clashes,
   dayLabel,
   emailList,
@@ -129,6 +138,110 @@ describe('email lists', () => {
 
   it('key volunteers by email, the same way however it’s typed', () => {
     expect(volunteerKey(' Pat.Lee@Example.com ')).toBe('pat,lee@example,com');
+  });
+});
+
+describe('signing up for a shift', () => {
+  const before = new Date(early.start).getTime() - 60_000;
+  const roleName = (key: string) => ({ checkin: 'Check-in', registration: 'Registration' })[key];
+  const problem = (overrides: Partial<Parameters<typeof signUpProblem>[0]>) =>
+    signUpProblem({
+      shift: early,
+      shifts: [early, overlapping, after, setup],
+      mine: [],
+      filled: 0,
+      now: before,
+      roleName,
+      ...overrides,
+    });
+
+  it('is open while the switch is on, until the event day ends', () => {
+    const close = volunteerSignUpsClose.getTime();
+    expect(volunteerSignUpsClose.toISOString()).toBe(
+      new Date(`${environment.eventDate}T23:59:59-06:00`).toISOString(),
+    );
+    expect(volunteerSignUpsOpenAt(true, close)).toBe(true);
+    expect(volunteerSignUpsOpenAt(true, close + 1000)).toBe(false);
+    expect(volunteerSignUpsOpenAt(false, close - 1000)).toBe(false);
+    expect(volunteerSignUpsOpenAt(undefined, close - 1000)).toBe(false);
+  });
+
+  it('works for an open place on a shift that has not started', () => {
+    expect(problem({})).toBeUndefined();
+    expect(problem({ filled: 1 })).toBeUndefined();
+    // Back to back isn't a clash.
+    expect(problem({ mine: ['after'] })).toBeUndefined();
+  });
+
+  it('is refused once the shift starts', () => {
+    expect(shiftStarted(early, new Date(early.start).getTime())).toBe(true);
+    expect(problem({ now: new Date(early.start).getTime() })).toBe(
+      'This shift has already started.',
+    );
+  });
+
+  it('is refused when the shift is full, even if an admin overfilled it', () => {
+    expect(problem({ filled: 2 })).toBe('This shift is full.');
+    expect(problem({ filled: 3 })).toBe('This shift is full.');
+  });
+
+  it('is refused for a shift you are on, or one that overlaps yours', () => {
+    expect(problem({ mine: ['early'] })).toBe("You're already on this shift.");
+    expect(problem({ mine: ['overlapping'] })).toBe(
+      'It overlaps your Registration shift, Sat, Dec 4, 8 AM – 10 AM.',
+    );
+  });
+});
+
+describe('volunteer details', () => {
+  it('are trimmed, with an empty phone or note left out', () => {
+    expect(volunteerDetails({ name: ' Pat ', phone: ' ', note: 'Can lift boxes' })).toEqual({
+      details: { name: 'Pat', note: 'Can lift boxes' },
+    });
+    expect(volunteerDetails({ name: 'Pat', phone: '612-555-0100' })).toEqual({
+      details: { name: 'Pat', phone: '612-555-0100' },
+    });
+  });
+
+  it('need a name, and text no longer than the limits', () => {
+    expect(volunteerDetails({ name: ' ' })).toEqual({ error: 'Enter your name.' });
+    expect(volunteerDetails(null)).toEqual({ error: 'Enter your name.' });
+    expect(volunteerDetails({ name: 'Pat', phone: 6125550100 })).toEqual({
+      error: 'Name, phone and note must be text.',
+    });
+    expect(volunteerDetails({ name: 'Pat', note: 'x'.repeat(501) })).toEqual({
+      error: 'Your note can be at most 500 characters.',
+    });
+  });
+});
+
+describe("volunteers' shifts", () => {
+  const signUps: SignUps = {
+    early: { [sam.$key]: {}, [pat.$key]: {} },
+    overlapping: { [pat.$key]: {} },
+    setup: { [sam.$key]: {} },
+  };
+
+  it('are counted without saying who is on them', () => {
+    expect(fillCounts(signUps)).toEqual({ setup: 1, early: 2, overlapping: 1 });
+    expect(fillCounts(null)).toEqual({});
+  });
+
+  it('are found by volunteer', () => {
+    expect(shiftsOf(sam.$key, signUps)).toEqual(['early', 'setup']);
+    expect(shiftsOf('nobody', signUps)).toEqual([]);
+  });
+
+  it('go in a calendar with the role and the venue', () => {
+    const event = shiftCalendarEvent(early, { name: 'Check-in', description: 'Hand out badges.' });
+    expect(event).toMatchObject({
+      uid: 'volunteer-early@devfest.mn',
+      title: `Check-in shift · DevFestMN ${environment.year}`,
+      start: new Date('2027-12-04T13:00:00Z'),
+      end: new Date('2027-12-04T15:00:00Z'),
+      location: `${environment.venueName}, ${environment.venueAddress}`,
+    });
+    expect(event.description).toContain('Hand out badges.');
   });
 });
 

@@ -260,8 +260,8 @@
         @if (ticketsOnSale()) {
           <a routerLink="/tickets" class="cta all-caps">Register</a>
         }
-        @if (environment.showVolunteer) {
-          <a [href]="environment.showVolunteer" class="cta all-caps">Volunteer</a>
+        @if (volunteerSignUpsOpen()) {
+          <a routerLink="/volunteer" class="cta all-caps">Volunteer</a>
         }
       </div>
     </div>
@@ -306,10 +306,10 @@
         <details name="faq">
           <summary>How can I volunteer?</summary>
           <p>
-            @if (environment.showVolunteer) {
-              Sign up through <a [href]="environment.showVolunteer">SignUp</a>. We need help with
-              registration, setup, and cleanup, and it's always great to have welcoming faces.
-              Volunteers get a free ticket!
+            @if (volunteerSignUpsOpen()) {
+              <a routerLink="/volunteer">Pick a volunteer shift</a>. We need help with registration,
+              setup, and cleanup, and it's always great to have welcoming faces. Volunteers get a
+              free ticket!
             } @else {
               We'll be announcing how to sign up as a volunteer soon.
             }

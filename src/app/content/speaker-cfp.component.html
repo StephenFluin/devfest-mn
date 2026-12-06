@@ -231,8 +231,8 @@
         If you have a question, shoot us an email at
         <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a>
         (just don't use this to submit a proposal). Interested in volunteering instead?
-        @if (environment.showVolunteer) {
-          Sign up through our <a [href]="environment.showVolunteer">volunteer sign up</a>.
+        @if (volunteerSignUpsOpen()) {
+          <a routerLink="/volunteer">Pick a volunteer shift</a>.
         } @else {
           We'll open volunteer sign-ups closer to the event. Email
           <a [href]="'mailto:' + environment.contactEmail + '?subject=Volunteering'">{{
