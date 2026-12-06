@@ -6,6 +6,7 @@ import {
   Signal,
   DestroyRef,
   PLATFORM_ID,
+  ApplicationRef,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 // Types only: firebase/auth itself is loaded on demand (see loadAuth), so most visitors never download it.
@@ -14,6 +15,9 @@ import { get, ref, serverTimestamp, set } from 'firebase/database';
 
 import { DATABASE, FIREBASE_APP, objectResource } from './firebase';
 import { environment } from '../../environments/environment';
+
+/** The longest to hold back who's signed in while the first page hydrates (see AuthService.hydrated). */
+const HYDRATION_WAIT_MS = 5000;
 
 /** Set in localStorage while someone is signed in with Google, so the next visit loads auth. */
 const SIGNED_IN_HINT = 'authentication';
@@ -49,6 +53,19 @@ export class AuthService {
   );
   isAdmin = computed(() => !!this.adminRecord());
 
+  /**
+   * Resolves once the first page has hydrated (the app is stable), or after HYDRATION_WAIT_MS.
+   * Who is signed in is only applied after this: the server renders every page signed out, and a
+   * page that hydrates after auth has loaded (a lazy route like a session page) would otherwise
+   * render signed-in content over the signed-out HTML and fail to hydrate (NG0500).
+   */
+  private hydrated: Promise<void> = this.isBrowser
+    ? Promise.race([
+        inject(ApplicationRef).whenStable(),
+        new Promise<void>((resolve) => setTimeout(resolve, HYDRATION_WAIT_MS)),
+      ])
+    : Promise.resolve();
+
   /** The signed-in user's admin invite claim, so the route guard can wait for it. */
   private claim: Promise<void> = Promise.resolve();
 
@@ -71,7 +88,8 @@ export class AuthService {
       const unsubscribe = sdk.onAuthStateChanged(auth, (user) => {
         this.claim = user ? this.claimInvites(user) : Promise.resolve();
         writeHint(!!user && !user.isAnonymous);
-        this.user.set(user);
+        // Promise callbacks run in order, so later sign-ins and sign-outs still land in order.
+        void this.hydrated.then(() => this.user.set(user));
       });
       this.destroyRef.onDestroy(unsubscribe);
       this.loaded = { auth, sdk };
@@ -152,7 +170,8 @@ export class AuthService {
 
   /**
    * Signs in with Google in a popup. Resolves to true once signed in, or false when the popup has to
-   * wait for another tap (see signInStep).
+   * wait for another tap (see signInStep) or the visitor closed it. Other failures, such as no
+   * connection, still reject.
    */
   async login(): Promise<boolean> {
     if (!this.isBrowser) {
@@ -176,8 +195,17 @@ export class AuthService {
     try {
       await sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider());
     } catch (error) {
-      if (firstTap && error?.code === 'auth/popup-blocked') {
+      // The browser blocked the popup (it can on any tap, not only the first): ask for one more.
+      if (error?.code === 'auth/popup-blocked') {
         this.signInStep.set('confirm');
+        return false;
+      }
+      // Closing the popup, or tapping Login again while one is open, is the visitor's choice.
+      if (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        this.signInStep.set('idle');
         return false;
       }
       this.signInStep.set('idle');

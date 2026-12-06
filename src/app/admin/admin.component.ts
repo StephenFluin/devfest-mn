@@ -59,7 +59,17 @@ const NAV = [
             (click)="signIn()"
             [disabled]="auth.signInStep() === 'loading'"
           >
-            {{ auth.signInStep() === 'loading' ? 'Loading…' : 'Sign in with Google' }}
+            @switch (auth.signInStep()) {
+              @case ('loading') {
+                Loading…
+              }
+              @case ('confirm') {
+                Continue with Google
+              }
+              @default {
+                Sign in with Google
+              }
+            }
           </button>
           @if (signInError()) {
             <p role="alert">{{ signInError() }}</p>
@@ -267,16 +277,16 @@ export class AdminComponent {
     try {
       if (await this.auth.login()) {
         this.router.navigateByUrl('/admin');
+      } else if (this.auth.signInStep() === 'confirm') {
+        this.signInError.set(
+          'Your browser blocked the Google sign-in window. Tap Continue with Google to open it.',
+        );
       }
     } catch (error) {
       const code = error.code;
       if (code === 'auth/unauthorized-domain') {
         this.signInError.set(
           'This address is not authorized for Google sign-in. For the local preview, open http://localhost:4200/admin.',
-        );
-      } else if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
-        this.signInError.set(
-          'The Google sign-in window was blocked or closed. Allow popups, or open this page in your regular browser and try again.',
         );
       } else {
         this.signInError.set(
