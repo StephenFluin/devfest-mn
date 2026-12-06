@@ -99,6 +99,21 @@
         "travelMinutes": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
         },
+        "cfpOpens": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "cfpCloses": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "cfpLink": {
+          ".validate": "newData.isString() && newData.val().length <= 2048 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)"
+        },
+        "volunteerLink": {
+          ".validate": "newData.isString() && newData.val().length <= 2048 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)"
+        },
+        "surveyLink": {
+          ".validate": "newData.isString() && newData.val().length <= 2048 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)"
+        },
         "$other": { ".validate": false }
       },
       "schedule": {

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { AuthService } from '../realtime-data/auth.service';
@@ -6,12 +7,24 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { DataService, Settings } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
+import { cfpState } from '../shared/cfp-deadline';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
 
+/** Settings saved as text: dates (YYYY-MM-DD) and links. */
+type TextSetting = 'cfpOpens' | 'cfpCloses' | 'cfpLink' | 'volunteerLink' | 'surveyLink';
+
+/** The longest link the database rules accept. */
+const MAX_LINK_LENGTH = 2048;
+
+/** A web address the database rules accept: http(s), no spaces, not too long. */
+const isLink = (value: string) =>
+  value.length <= MAX_LINK_LENGTH && /^https?:\/\/[^ ]+$/.test(value);
+
 /**
- * The site-wide settings admins change without a deploy: announcing the schedule, taking down
- * the Sponsor link for the day of the event, ticket sales, and the travel time between back-to-back
- * talks. Also where non-admins land, to be told they aren't one yet.
+ * The site-wide settings admins change without a deploy: the call for speakers, volunteer sign-ups,
+ * announcing the schedule, taking down the Sponsor link for the day of the event, ticket sales, the
+ * travel time between back-to-back talks, and the attendee survey. Also where non-admins land, to
+ * be told they aren't one yet.
  */
 @Component({
   template: `
@@ -20,8 +33,8 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
         <div>
           <h2>Site settings</h2>
           <p class="muted">
-            Switches for the public site. Each takes effect for everyone right away, with no deploy,
-            and can be switched back.
+            Settings for the public site. Each takes effect for everyone right away, with no deploy,
+            and can be changed back.
           </p>
         </div>
       </div>
@@ -29,6 +42,98 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
       @if (error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
       }
+
+      <section class="card setting" aria-labelledby="cfp-heading">
+        <div>
+          <h3 id="cfp-heading">Call for speakers</h3>
+          @switch (cfp()) {
+            @case ('open') {
+              <p>
+                <strong>Open until {{ ds.cfpCloses() | date: 'MMMM d' }}.</strong> The site links to
+                the call for speakers and counts down the days left. Submissions close at 11:59pm
+                Central on the close date, and the links go away by themselves.
+              </p>
+            }
+            @case ('closed') {
+              <p>
+                <strong>Closed on {{ ds.cfpCloses() | date: 'MMMM d' }}.</strong> The home page says
+                the call for speakers is closed.
+              </p>
+            }
+            @default {
+              <p>
+                <strong>Not announced yet.</strong> The site says the call for speakers is coming
+                soon. Set a close date to open it.
+              </p>
+            }
+          }
+          @if (ds.cfpCloses() && !ds.cfpLink()) {
+            <p class="error">
+              Add the submission form, or the Submit buttons on the call for speakers page won't go
+              anywhere.
+            </p>
+          }
+          <p class="muted">
+            The open date is shown on the <a routerLink="/speaker-cfp">call for speakers page</a>.
+            Clear the close date for a new year until its call for speakers is announced.
+          </p>
+        </div>
+        <div class="fields">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Opens</mat-label>
+            <input
+              matInput
+              type="date"
+              [value]="ds.cfpOpens() ?? ''"
+              (change)="setText('cfpOpens', $event)"
+            />
+          </mat-form-field>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Closes</mat-label>
+            <input
+              matInput
+              type="date"
+              [value]="ds.cfpCloses() ?? ''"
+              (change)="setText('cfpCloses', $event)"
+            />
+          </mat-form-field>
+          <mat-form-field class="link" subscriptSizing="dynamic">
+            <mat-label>Submission form</mat-label>
+            <input
+              matInput
+              type="url"
+              placeholder="https://forms.gle/…"
+              [value]="ds.cfpLink() ?? ''"
+              (change)="setText('cfpLink', $event)"
+            />
+          </mat-form-field>
+        </div>
+      </section>
+
+      <section class="card setting" aria-labelledby="volunteer-heading">
+        <div>
+          <h3 id="volunteer-heading">Volunteer sign-ups</h3>
+          @if (ds.volunteerLink()) {
+            <p>
+              <strong>Open.</strong> The home page, the tickets page and the call for speakers page
+              link to the sign-up page.
+            </p>
+          } @else {
+            <p><strong>Not open yet.</strong> The site says volunteer sign-ups are coming soon.</p>
+          }
+          <p class="muted">Clear the link to close sign-ups.</p>
+        </div>
+        <mat-form-field class="link" subscriptSizing="dynamic">
+          <mat-label>Sign-up page</mat-label>
+          <input
+            matInput
+            type="url"
+            placeholder="https://signup.com/…"
+            [value]="ds.volunteerLink() ?? ''"
+            (change)="setText('volunteerLink', $event)"
+          />
+        </mat-form-field>
+      </section>
 
       <section class="card setting" aria-labelledby="schedule-heading">
         <div>
@@ -159,6 +264,30 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
           />
         </mat-form-field>
       </section>
+
+      <section class="card setting" aria-labelledby="survey-heading">
+        <div>
+          <h3 id="survey-heading">Attendee survey</h3>
+          @if (ds.surveyLink()) {
+            <p>
+              <strong>Linked.</strong> On the day of the event, the home page asks attendees to fill
+              out the survey.
+            </p>
+          } @else {
+            <p><strong>No survey.</strong> The home page's day-of details leave out the survey.</p>
+          }
+        </div>
+        <mat-form-field class="link" subscriptSizing="dynamic">
+          <mat-label>Survey</mat-label>
+          <input
+            matInput
+            type="url"
+            placeholder="https://forms.gle/…"
+            [value]="ds.surveyLink() ?? ''"
+            (change)="setText('surveyLink', $event)"
+          />
+        </mat-form-field>
+      </section>
     } @else {
       <section class="card">
         <h2>You're not an admin yet</h2>
@@ -180,14 +309,24 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
     .setting > div {
       flex: 1 1 420px;
     }
+    .setting > div.fields {
+      flex: 0 1 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
     .minutes {
       width: 200px;
+    }
+    .link {
+      width: 360px;
+      max-width: 100%;
     }
     .setting p:last-child {
       margin-bottom: 0;
     }
   `,
-  imports: [RouterLink, MatSlideToggleModule, MatFormFieldModule, MatInputModule],
+  imports: [DatePipe, RouterLink, MatSlideToggleModule, MatFormFieldModule, MatInputModule],
 })
 export class SiteSettingsComponent {
   auth = inject(AuthService);
@@ -202,6 +341,8 @@ export class SiteSettingsComponent {
         .filter((session) => !session.startTime || (!session.room && session.track !== 'all'))
         .length,
   );
+
+  cfp = cfpState();
 
   error = signal('');
 
@@ -234,8 +375,32 @@ export class SiteSettingsComponent {
     await this.save('travelMinutes', minutes, restore);
   }
 
+  /**
+   * Saves a date or link once the field is left, or clears the setting when the field is emptied.
+   * Links must be web addresses; date fields only ever hold YYYY-MM-DD or nothing.
+   */
+  async setText(key: TextSetting, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const value = input.value.trim();
+    const saved = this.ds.settings()[key];
+    const restore = () => (input.value = saved ?? '');
+    if (value && input.type === 'url' && !isLink(value)) {
+      this.error.set(
+        `Links must start with https:// (or http://), with no spaces, up to ${MAX_LINK_LENGTH} characters.`,
+      );
+      restore();
+      return;
+    }
+    if (value === (saved ?? '')) return;
+    await this.save(key, value || null, restore);
+  }
+
   /** Saves a setting for everyone right away, calling `undo` to show what's saved if it fails. */
-  private async save<K extends keyof Settings>(key: K, value: Settings[K], undo: () => void) {
+  private async save<K extends keyof Settings>(
+    key: K,
+    value: Settings[K] | null,
+    undo: () => void,
+  ) {
     this.error.set('');
     try {
       await this.ds.setSetting(key, value);

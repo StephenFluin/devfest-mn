@@ -62,7 +62,7 @@
     }
     @if (cfp() === 'open') {
       <p class="hero-deadline">
-        Call for speakers closes {{ environment.cfpCloses | date: 'MMMM d' }}
+        Call for speakers closes {{ ds.cfpCloses() | date: 'MMMM d' }}
         @if (cfpCountdown(); as countdown) {
           <strong>· {{ countdown }}</strong>
         }
@@ -73,12 +73,14 @@
     <section>
       <div>
         <h2>Important Details for Attendees</h2>
-        <div class="callout"><a [href]="environment.surveyLink">Survey</a></div>
-        <div class="cta-block">
-          <a [href]="environment.surveyLink" class="cta all-caps"
-            >Please fill out the participant survey here</a
-          >
-        </div>
+        @if (ds.surveyLink(); as surveyLink) {
+          <div class="callout"><a [href]="surveyLink">Survey</a></div>
+          <div class="cta-block">
+            <a [href]="surveyLink" class="cta all-caps"
+              >Please fill out the participant survey here</a
+            >
+          </div>
+        }
         <div class="callout">Getting There</div>
         <p>
           See <a href="#venue">the venue map, parking, and directions to the rooms</a> below. Follow
@@ -153,7 +155,7 @@
         <h2>Speakers Welcome!</h2>
         <p>
           Our call for speakers is open until
-          <strong>{{ environment.cfpCloses | date: 'MMMM d' }}</strong
+          <strong>{{ ds.cfpCloses() | date: 'MMMM d' }}</strong
           >. Please submit your session via the link below. We can't wait to hear from you!
         </p>
         <p>
@@ -260,8 +262,8 @@
         @if (ticketsOnSale()) {
           <a routerLink="/tickets" class="cta all-caps">Register</a>
         }
-        @if (environment.showVolunteer) {
-          <a [href]="environment.showVolunteer" class="cta all-caps">Volunteer</a>
+        @if (ds.volunteerLink(); as volunteerLink) {
+          <a [href]="volunteerLink" class="cta all-caps">Volunteer</a>
         }
       </div>
     </div>
@@ -306,10 +308,10 @@
         <details name="faq">
           <summary>How can I volunteer?</summary>
           <p>
-            @if (environment.showVolunteer) {
-              Sign up through <a [href]="environment.showVolunteer">SignUp</a>. We need help with
-              registration, setup, and cleanup, and it's always great to have welcoming faces.
-              Volunteers get a free ticket!
+            @if (ds.volunteerLink(); as volunteerLink) {
+              Sign up through <a [href]="volunteerLink">SignUp</a>. We need help with registration,
+              setup, and cleanup, and it's always great to have welcoming faces. Volunteers get a
+              free ticket!
             } @else {
               We'll be announcing how to sign up as a volunteer soon.
             }
@@ -326,7 +328,7 @@
           <summary>How can I speak at DevFestMN?</summary>
           <p>
             @if (cfp() === 'open') {
-              The CFP is open until {{ environment.cfpCloses | date: 'MMMM d' }}!
+              The CFP is open until {{ ds.cfpCloses() | date: 'MMMM d' }}!
               <a routerLink="/speaker-cfp">Submit a session</a>.
             } @else if (cfp() === 'closed') {
               The call for speakers for {{ environment.year }} is closed. Watch this site for next

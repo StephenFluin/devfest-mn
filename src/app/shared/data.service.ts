@@ -134,6 +134,20 @@ export interface Settings {
    * DEFAULT_TRAVEL_MINUTES while unset.
    */
   travelMinutes?: number;
+  /** The day the call for speakers opened, YYYY-MM-DD, shown on the CFP page. */
+  cfpOpens?: string;
+  /**
+   * The last day to submit a session, YYYY-MM-DD, until 11:59pm Central (see cfpStateAt). The call
+   * for speakers shows only while it's set and hasn't passed, so a new year leaves it unset until
+   * the CFP is announced.
+   */
+  cfpCloses?: string;
+  /** Where speakers submit a session. */
+  cfpLink?: string;
+  /** The volunteer sign-up page; the site invites volunteers only while it's set. */
+  volunteerLink?: string;
+  /** The attendee survey, linked on the home page on the day of the event. */
+  surveyLink?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -174,7 +188,8 @@ export class DataService {
   /** Whether rooms come from the database rather than the environment defaults. */
   roomsSaved = computed(() => this.savedRooms().length > 0);
 
-  private settings = objectResource<Settings>(() => this.ref('settings'), {
+  /** The admins' site-wide settings, from Site settings; empty while unset or unreadable. */
+  settings = objectResource<Settings>(() => this.ref('settings'), {
     initialValue: {},
     transferKey: `settings-${this.year}`,
     localStorageKey: `settingsCache${this.year}`,
@@ -205,8 +220,22 @@ export class DataService {
   /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
   travelMinutes = computed(() => travelMinutes(this.settings()));
 
-  /** Changes a site-wide setting for everyone right away. Admins only; the database rules check. */
-  setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  /** The call for speakers' close date (YYYY-MM-DD), or undefined until it's announced. */
+  cfpCloses = computed(() => this.settings().cfpCloses);
+  /** The call for speakers' open date (YYYY-MM-DD), if set. */
+  cfpOpens = computed(() => this.settings().cfpOpens);
+  /** Where speakers submit a session, if set. */
+  cfpLink = computed(() => this.settings().cfpLink);
+  /** The volunteer sign-up page, or undefined until sign-ups open. */
+  volunteerLink = computed(() => this.settings().volunteerLink);
+  /** The attendee survey, or undefined until there is one. */
+  surveyLink = computed(() => this.settings().surveyLink);
+
+  /**
+   * Changes a site-wide setting for everyone right away, or clears it with null. Admins only; the
+   * database rules check.
+   */
+  setSetting<K extends keyof Settings>(key: K, value: Settings[K] | null) {
     return set(this.ref(`settings/${key}`), value);
   }
 

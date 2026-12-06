@@ -95,7 +95,6 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = ['', 'gallery', 'past', 'conduct', 'refunds'].map((path) => ({
     path,
   }));
-  if (cfpStateAt() === 'open') entries.push({ path: 'speaker-cfp' });
 
   // Only schedule and speakers are public; the rest of the year is admin-only.
   const fetchPublic = async (child: 'schedule' | 'speakers') => {
@@ -115,6 +114,7 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
     fetchPublic('speakers'),
     siteSettings(),
   ]);
+  if (cfpStateAt(settings) === 'open') entries.push({ path: 'speaker-cfp' });
   if (settings.showSponsor !== false) entries.push({ path: 'sponsors' });
   const schedule = allSessions.filter(([, session]) => session.published);
   // Speaker pages show their sessions and session pages show their speakers, so each page changes
