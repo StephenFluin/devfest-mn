@@ -89,9 +89,11 @@ browser tests.
 - **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
   ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
   views.
-- **Where settings live.** The event date, CFP dates, venue and feature flags are in
-  `src/environments/environment.ts` (see [Yearly updates](#yearly-updates)). Showing the schedule, the
-  Sponsor link, and ticket sales are switched from the admin's Site settings page and stored in the database.
+- **Where settings live.** What's fixed for the year (the event date, Firebase config, venue, Eventbrite event)
+  is in `src/environments/environment.ts`, whose top comment says why each stays there (see
+  [Yearly updates](#yearly-updates)). What admins change during the year (the call for speakers, ticket
+  sales, volunteer and survey links, the schedule, the Sponsor link, travel time) is set on the admin's Site
+  settings page and stored in the database at `devfest<year>/settings`.
 - **Comments and copy.** Comments explain why, in plain language, and exported functions and non-obvious
   members get doc comments. Text on the site is plain and direct, like the copy already there.
 
@@ -122,8 +124,11 @@ We keep the same codebase every year but move to a new Firebase project.
 
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
-3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags (`showVolunteer` and so on). Ticket buttons and the ticket widget show while the **Sell tickets** switch on Site settings is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, and ticket sales aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule starts off, and the Sponsor link and ticket sales start on. Session reviews open by themselves as each session starts.
+3. Update `src/environments/environment.ts` with the new Firebase config, event date, venue, and Eventbrite
+   event. Deploy the database rules to the new project, then set up the year on the admin's Site settings
+   page (see [Site settings through the year](#site-settings-through-the-year)). A new year's project starts
+   with the call for speakers unannounced, no volunteer or survey link, the schedule hidden, and the Sponsor
+   link and ticket sales on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -304,6 +309,23 @@ schedule, session pages, speaker pages, share cards, calendar files and the site
 session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
 unpublished. The flag only hides sessions on the site: like unpublished speakers, they can still be read from the
 database, so don't put anything secret in them.
+
+### Site settings through the year
+
+The admin's Site settings page (`/admin/settings`) holds what changes during the year, with no deploy. Each
+setting is stored at `devfest<year>/settings/<name>` (anyone can read them, only admins can write them), so the
+page needs the database rules deployed (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)) once per year's project. Until a
+setting is saved it has its new-year default.
+
+- **Call for speakers** (`cfpOpens`, `cfpCloses`, `cfpLink`): the open and close dates and the submission form.
+  The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
+  then closes by itself. Leave the close date empty until the year's call for speakers is announced.
+- **Volunteer sign-ups** (`volunteerLink`): the sign-up page. Until it's set, the site says sign-ups are coming
+  soon.
+- **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
+
+The schedule, Sponsor link, ticket sales and travel time are covered below.
 
 ### Announcing the schedule
 

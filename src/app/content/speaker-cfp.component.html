@@ -33,16 +33,16 @@
         DevFestMN, a premier developer conference in Minnesota, is back for 2026! We're excited to
         invite developers, designers, technologists, and innovators of all levels to share their
         knowledge, expertise, and passion with the community. Submissions will be accepted until
-        <strong>{{ environment.cfpCloses | date: 'MMMM d' }} at 11:59pm Central</strong>.
+        <strong>{{ ds.cfpCloses() | date: 'MMMM d' }} at 11:59pm Central</strong>.
       </p>
 
       <p style="margin: 40px 0 8px; text-align: center">
-        <a class="cta all-caps" [href]="environment.cfpLink" (click)="trackCfpClick()"
+        <a class="cta all-caps" [href]="ds.cfpLink()" (click)="trackCfpClick()"
           >Submit Your Session</a
         >
       </p>
       <p class="cfp-deadline">
-        Closes {{ environment.cfpCloses | date: 'EEEE, MMMM d' }}
+        Closes {{ ds.cfpCloses() | date: 'EEEE, MMMM d' }}
         @if (countdown(); as countdown) {
           <strong>· {{ countdown }}</strong>
         }
@@ -138,12 +138,10 @@
       <h2>Important Dates</h2>
 
       <ul>
-        <li>
-          <strong>Call for Speakers Opens:</strong> {{ environment.cfpOpens | date: 'longDate' }}
-        </li>
-        <li>
-          <strong>Call for Speakers Closes:</strong> {{ environment.cfpCloses | date: 'longDate' }}
-        </li>
+        @if (ds.cfpOpens(); as cfpOpens) {
+          <li><strong>Call for Speakers Opens:</strong> {{ cfpOpens | date: 'longDate' }}</li>
+        }
+        <li><strong>Call for Speakers Closes:</strong> {{ ds.cfpCloses() | date: 'longDate' }}</li>
         <li><strong>Speaker Notifications:</strong> Rolling basis after first batch</li>
         <li><strong>Conference Date:</strong> {{ environment.eventDateDisplay }}</li>
       </ul>
@@ -231,8 +229,8 @@
         If you have a question, shoot us an email at
         <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a>
         (just don't use this to submit a proposal). Interested in volunteering instead?
-        @if (environment.showVolunteer) {
-          Sign up through our <a [href]="environment.showVolunteer">volunteer sign up</a>.
+        @if (ds.volunteerLink(); as volunteerLink) {
+          Sign up through our <a [href]="volunteerLink">volunteer sign up</a>.
         } @else {
           We'll open volunteer sign-ups closer to the event. Email
           <a [href]="'mailto:' + environment.contactEmail + '?subject=Volunteering'">{{
@@ -243,12 +241,12 @@
       </p>
 
       <p style="margin: 40px 0 8px; text-align: center">
-        <a class="cta all-caps" [href]="environment.cfpLink" (click)="trackCfpClick()"
+        <a class="cta all-caps" [href]="ds.cfpLink()" (click)="trackCfpClick()"
           >Submit Your Session</a
         >
       </p>
       <p class="cfp-deadline">
-        Closes {{ environment.cfpCloses | date: 'EEEE, MMMM d' }}
+        Closes {{ ds.cfpCloses() | date: 'EEEE, MMMM d' }}
         @if (countdown(); as countdown) {
           <strong>· {{ countdown }}</strong>
         }

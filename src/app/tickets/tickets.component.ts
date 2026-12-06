@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { DataService } from '../shared/data.service';
 import { ticketSalesEnd } from '../shared/event-data';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 
@@ -26,8 +27,8 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
           <a routerLink="/speakers">See the speakers and talks</a> ·
           <a routerLink="/refunds">Refund policy</a> ·
           <a routerLink="/conduct">Code of conduct</a>
-          @if (environment.showVolunteer) {
-            · <a [href]="environment.showVolunteer">Volunteer for a free ticket</a>
+          @if (ds.volunteerLink(); as volunteerLink) {
+            · <a [href]="volunteerLink">Volunteer for a free ticket</a>
           }
         </p>
       } @else {
@@ -70,6 +71,7 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 })
 export class TicketsComponent {
   environment = environment;
+  ds = inject(DataService);
   /**
    * Whether the event is still ahead, through the end of the event day. Rendered only in the
    * browser (see app.routes.server.ts), so its own clock decides.

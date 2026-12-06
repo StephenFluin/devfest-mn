@@ -1,3 +1,25 @@
+/**
+ * Settings fixed at build time. Changing one takes a deploy.
+ *
+ * Settings admins change during the year live in the database instead, on the admin Site settings
+ * page (/admin/settings): the call for speakers' dates and form (cfpOpens, cfpCloses, cfpLink),
+ * ticket sales (showRegister), the volunteer sign-up and survey links, announcing the schedule, the
+ * Sponsor link, and the travel time between talks. Rooms are edited at /admin/rooms.
+ *
+ * What stays here, and why:
+ * - firebaseConfig: the site needs it to reach the database, so it can't be stored there.
+ * - year: names the database path every setting is read from (devfest<year>/settings), so it has
+ *   to be known before any of them.
+ * - eventDate, eventDateDisplay: the code works out Minneapolis's UTC offset, the ticket cutoff and
+ *   every session's times from the date as it loads, before any database read, and it changes only
+ *   with a new year's project.
+ * - siteName, siteUrl, siteDescription, socialImage, contactEmail: used by the server and the mailer
+ *   and in every page's metadata and structured data, and they rarely change.
+ * - eventbriteEventId, adConversions: tie the build to a ticketing event and ad campaign, set up
+ *   once a year alongside the Firebase project.
+ * - venue and parking: set once a year, used in structured data and calendar files on the server.
+ *   venueRooms is only the default until rooms are saved at /admin/rooms.
+ */
 export const environment = {
   year: '2026',
   siteName: 'DevFestMN',
@@ -8,13 +30,6 @@ export const environment = {
   contactEmail: 'info@devfest.mn',
   eventDate: '2026-12-05',
   eventDateDisplay: 'Saturday, December 5th',
-  cfpOpens: '2026-09-29',
-  /**
-   * Last day to submit a session (until 11:59pm Central). The call for speakers shows only while this
-   * is set and hasn't passed; set it to null for a new year until the CFP is announced.
-   */
-  cfpCloses: '2026-10-20' as string | null,
-  cfpLink: 'https://forms.gle/ogepGnFYvvc68Wup6',
   firebaseConfig: {
     apiKey: 'AIzaSyC6c2soUhewnosbGiLJJLoF3a7Q54InVk0',
     authDomain: 'devfestmn-2026.firebaseapp.com',
@@ -24,9 +39,6 @@ export const environment = {
     messagingSenderId: '126057052732',
     appId: '1:126057052732:web:dce9551e4bb4ae60c1e139',
   },
-  /** Volunteer sign-up link, shown on the home page FAQ and the CFP page; false until sign-ups open. */
-  showVolunteer: 'https://signup.com/go/KNszSDn' as string | false,
-  surveyLink: 'https://forms.gle/73k2ZXYqiGpRabkv6',
   eventbriteEventId: '1996529152440',
   /**
    * Ad platform conversion tags, fired when a ticket order completes so paid campaigns learn which
