@@ -119,7 +119,10 @@ export class HomeComponent {
     const performers = this.speakers();
     this.meta.setStructuredData({
       '@context': 'https://schema.org',
-      ...conferenceEvent(performers.length ? { performer: performers.map(personRef) } : {}),
+      ...conferenceEvent(
+        { showRegister: this.ds.showRegister() },
+        performers.length ? { performer: performers.map(personRef) } : {},
+      ),
     });
   });
 

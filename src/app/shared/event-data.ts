@@ -135,19 +135,20 @@ const venue = {
 export const ticketSalesEnd = new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`);
 
 /**
- * Whether tickets are on sale at `now`: while `showRegister` is on, through the end of the event
- * day. After that the buttons and the ticket widget go away by themselves, with no deploy needed.
+ * Whether tickets are on sale at `now`: while `showRegister` (the admins' Site settings switch) is
+ * on, through the end of the event day. After that the buttons and the ticket widget go away by
+ * themselves, with no deploy needed.
  */
-export function ticketsOnSaleAt(now = Date.now()) {
-  return !!environment.showRegister && now <= ticketSalesEnd.getTime();
+export function ticketsOnSaleAt(showRegister: boolean, now = Date.now()) {
+  return showRegister && now <= ticketSalesEnd.getTime();
 }
 
 /**
  * A conference ticket is what gets you into any session, so sessions offer the same ticket. Worked
  * out on each call, since a server keeps running after ticket sales end.
  */
-const tickets = () =>
-  ticketsOnSaleAt() && {
+const tickets = (showRegister: boolean) =>
+  ticketsOnSaleAt(showRegister) && {
     offers: {
       '@type': 'Offer',
       url: `https://www.eventbrite.com/e/${environment.eventbriteEventId}`,
@@ -167,8 +168,11 @@ export const speakerUrl = (speaker: Speaker) =>
 export const sessionUrl = (session: Session) =>
   `${environment.siteUrl}/schedule/${session.$key}/${slugify(session.title)}`;
 
-/** The conference itself. Pages add to it (performer, subEvent); its identity stays the same. */
-export function conferenceEvent(extra: object = {}) {
+/**
+ * The conference itself. Pages add to it (performer, subEvent); its identity stays the same. It
+ * offers tickets while they're on sale (see ticketsOnSaleAt).
+ */
+export function conferenceEvent({ showRegister }: { showRegister: boolean }, extra: object = {}) {
   return {
     '@type': 'Event',
     '@id': EVENT_ID,
@@ -182,7 +186,7 @@ export function conferenceEvent(extra: object = {}) {
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: venue,
     organizer,
-    ...tickets(),
+    ...tickets(showRegister),
     ...extra,
   };
 }
@@ -216,9 +220,10 @@ export function sessionEvent(
   speakers: (key: string) => Speaker | undefined,
   {
     showSchedule,
+    showRegister,
     travelMinutes,
     standalone = false,
-  }: { showSchedule: boolean; travelMinutes: number; standalone?: boolean },
+  }: { showSchedule: boolean; showRegister: boolean; travelMinutes: number; standalone?: boolean },
 ) {
   if (!showSchedule || !session.title || !session.startTime) return null;
   const end = sessionEnd(session, schedule, travelMinutes);
@@ -243,17 +248,23 @@ export function sessionEvent(
       : venue,
     ...(performers.length && { performer: performers }),
     organizer,
-    ...tickets(),
-    ...(standalone && { superEvent: conferenceEvent() }),
+    ...tickets(showRegister),
+    ...(standalone && { superEvent: conferenceEvent({ showRegister }) }),
   };
+}
+
+/** The admins' Site settings that decide what the schedule's structured data says. */
+interface SiteSwitches {
+  showSchedule: boolean;
+  showRegister: boolean;
+  travelMinutes: number;
 }
 
 /** Sessions with a start time, in schedule order; none until the schedule is announced. */
 export function scheduledSessionEvents(
   sessions: Session[],
   speakers: (key: string) => Speaker | undefined,
-  showSchedule: boolean,
-  travelMinutes: number,
+  { showSchedule, showRegister, travelMinutes }: SiteSwitches,
 ) {
   // With its zone, so an older zoneless time sorts the same on the server (UTC) as in a browser.
   const start = (session: Session) => new Date(withOffset(session.startTime)).getTime();
@@ -263,7 +274,9 @@ export function scheduledSessionEvents(
       // leave the sessions either side of it unsorted.
       .filter((session) => session.startTime)
       .sort((a, b) => start(a) - start(b))
-      .map((session) => sessionEvent(session, sessions, speakers, { showSchedule, travelMinutes }))
+      .map((session) =>
+        sessionEvent(session, sessions, speakers, { showSchedule, showRegister, travelMinutes }),
+      )
       .filter(Boolean)
   );
 }

@@ -63,6 +63,7 @@ export class SessionViewComponent {
           (key) => this.ds.speaker(key),
           {
             showSchedule: this.ds.showSchedule(),
+            showRegister: this.ds.showRegister(),
             travelMinutes: this.ds.travelMinutes(),
             standalone: true,
           },
