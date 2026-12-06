@@ -16,23 +16,27 @@ import { slugify } from '../shared/slug';
 import { currentSlot } from '../shared/current-slot';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { JsonPipe, KeyValuePipe } from '@angular/common';
+import { JsonPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { TRACKS } from '../shared/tracks';
+import { AgendaService } from '../shared/agenda.service';
 
 @Component({
   selector: 'app-schedule-grid',
   templateUrl: 'schedule-grid.component.html',
-  imports: [RouterLink, MatButtonModule, JsonPipe, KeyValuePipe, GetSpeakerPipe],
+  imports: [RouterLink, MatButtonModule, JsonPipe, KeyValuePipe, GetSpeakerPipe, NgTemplateOutlet],
 })
 export class ScheduleGridComponent {
   slugify = slugify;
   ds = inject(DataService);
   auth = inject(AuthService);
+  private agenda = inject(AgendaService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private document = inject(DOCUMENT);
 
   readonly data = input(undefined);
   readonly forceMobile = input<boolean>(undefined);
+  /** A track to pick out: the other talks stay in place, faded, so you can see where it sits in the day. */
+  readonly highlight = input<string | null>(null);
 
   /**
    * What the colors mean: the tracks of the sessions shown, in the usual order, plus "Other" for
@@ -49,6 +53,17 @@ export class ScheduleGridComponent {
     const other = [...used].some((name) => !TRACKS.some((track) => track.name === name));
     return other ? [...known, { name: '', label: 'Other' }] : known;
   });
+
+  /** Whether a talk in a room is faded back because it isn't in the highlighted track. */
+  dimmed(session: { track?: string }) {
+    const track = this.highlight();
+    return !!track && session.track !== track;
+  }
+
+  /** Whether to star a talk as saved. Not in My Agenda itself, where every talk is saved. */
+  inAgenda(session: { $key?: string }) {
+    return !this.forceMobile() && this.agenda.has(session.$key);
+  }
 
   constructor() {
     // On the event day, open the schedule at the sessions happening now, once they've loaded...

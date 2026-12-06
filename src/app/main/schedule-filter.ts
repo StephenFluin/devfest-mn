@@ -3,59 +3,29 @@ import type { UntypedJson } from '../shared/untyped-json';
 
 export interface Schedule {
   startTimes: string[];
-  /** Start time → room (or "all") → session, 'placeholder' for an open slot, or null when filtered. */
+  /** Start time → room (or "all") → session, or 'placeholder' for an open slot. */
   gridData: UntypedJson;
   rooms: string[];
-  /** Visible row spans after filtering. The sessions' original blocks still describe their duration. */
-  rowSpans?: Record<string, Record<string, number>>;
 }
 
-export function filterScheduleByTrack(schedule: Schedule, track: string) {
-  const { rooms, startTimes, gridData } = schedule;
-  const rows = startTimes
-    .map((time, index) => {
-      const matches = Object.entries<Session | 'placeholder' | null>(gridData[time]).filter(
-        (entry): entry is [string, Session] => {
-          const [room, session] = entry;
-          return (
-            (room === 'all' || rooms.includes(room)) &&
-            !!session &&
-            session !== 'placeholder' &&
-            !!session.title &&
-            session.track === track
-          );
-        },
-      );
-      return { time, index, matches };
-    })
-    .filter(({ matches }) => matches.length);
-
-  const filteredGrid: Schedule = { rooms, startTimes: [], gridData: {}, rowSpans: {} };
-  const occupiedUntil = new Map<string, number>();
+/**
+ * How many talks on the schedule are in a track, going by each session's track as stored, so a
+ * track changed in the admin moves the talk too. Only sessions the grid shows count: ones in a
+ * room it has a column for, or spanning every room.
+ */
+export function countTalksInTrack({ startTimes, rooms, gridData }: Schedule, track: string) {
   let count = 0;
-
-  for (const [visibleIndex, { time, index, matches }] of rows.entries()) {
-    filteredGrid.startTimes.push(time);
-    const slot = Object.fromEntries(matches);
-    filteredGrid.gridData[time] = slot;
-    const spans = (filteredGrid.rowSpans[time] = {});
-    count += matches.length;
-
-    if (slot['all']) continue;
-
-    for (const room of rooms) {
-      const session = slot[room];
-      if (session) {
-        const endIndex = index + (session.blocks || 1);
-        occupiedUntil.set(room, endIndex);
-        let visibleEnd = visibleIndex + 1;
-        while (visibleEnd < rows.length && rows[visibleEnd].index < endIndex) visibleEnd++;
-        spans[room] = visibleEnd - visibleIndex;
-      } else if ((occupiedUntil.get(room) ?? 0) <= index) {
-        slot[room] = null;
+  for (const time of startTimes) {
+    for (const [room, session] of Object.entries<Session | 'placeholder'>(gridData[time] ?? {})) {
+      if (
+        (room === 'all' || rooms.includes(room)) &&
+        session !== 'placeholder' &&
+        !!session?.title &&
+        session.track === track
+      ) {
+        count++;
       }
     }
   }
-
-  return { schedule: filteredGrid, count };
+  return count;
 }

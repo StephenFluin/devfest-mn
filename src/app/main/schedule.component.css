@@ -1,100 +1,186 @@
-.schedule-views {
+/* One quiet row above the schedule: the view switch, then the talk types to narrow it to. */
+.schedule-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 24px 0;
-}
-
-.schedule-views .cta {
-  min-height: 44px;
-  margin: 0;
-  padding-inline: 14px;
-  border: 1px solid var(--color-heading);
-  font-size: 1rem;
-}
-
-.track-filter {
-  margin-block: 0 24px;
-  padding: 14px 0 16px;
-  border-block: 1px solid var(--color-border-soft);
-}
-
-.filter-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 10px;
-  font:
-    700 0.875rem Montserrat,
-    sans-serif;
-}
-
-.filter-status {
-  color: var(--color-text-muted);
-  font:
-    400 0.875rem/1.3 Montserrat,
-    sans-serif;
-}
-
-.filter-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.filter-option {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 44px;
-  min-height: 44px;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 24px 0 20px;
+  text-align: left;
+}
+
+.schedule-toolbar button {
   margin: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font:
-    650 0.8125rem Montserrat,
-    sans-serif;
+  border: 0;
+  font-family: Montserrat, sans-serif;
   touch-action: manipulation;
   cursor: pointer;
 }
 
-.filter-option[aria-pressed='true'] {
-  background: var(--color-bg);
-  border-color: var(--color-heading);
-  box-shadow: inset 0 -3px var(--color-heading);
-}
-
-.filter-option:focus-visible {
+.schedule-toolbar button:focus-visible {
   outline: 2px solid var(--color-heading);
   outline-offset: 2px;
 }
 
+/* A segmented switch: a soft track with the chosen view raised on it. */
+.view-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-surface-strong);
+}
+
+.view-switch button {
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--color-bg);
+  color: var(--color-heading);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 12%),
+    0 0 0 1px rgb(0 0 0 / 4%);
+}
+
+/* Talk type chips. Each one's dot is its color on the schedule, so they're also the key. */
+.track-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.track-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Reach 44px tall for fingers without making the chip look any bigger. */
+.track-chip::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
 .track-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--track-color);
 }
 
+.track-count {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chosen type fills with its own color; All fills with the text color. */
+.track-chip[aria-pressed='true'] {
+  background: var(--track-color, var(--color-text));
+  box-shadow: none;
+  color: #fff;
+}
+
+.track-chip.any[aria-pressed='true'] {
+  color: var(--color-bg);
+}
+
+.track-chip[aria-pressed='true'] .track-dot {
+  background: #fff;
+}
+
+.track-chip[aria-pressed='true'] .track-count {
+  color: inherit;
+  opacity: 0.8;
+}
+
 @media (hover: hover) {
-  .filter-option:hover {
-    border-color: var(--color-heading);
+  .view-switch button[aria-pressed='false']:hover {
+    color: var(--color-text);
+  }
+
+  .track-chip[aria-pressed='false']:hover {
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-text-muted);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .filter-option {
+  .view-switch button,
+  .track-chip,
+  .track-dot {
     transition:
       background-color 160ms ease,
-      border-color 160ms ease,
-      box-shadow 160ms ease;
+      box-shadow 160ms ease,
+      color 160ms ease;
   }
+}
+
+/* On a phone the switch spans the width and the chips wrap beneath it, all in view. */
+@media (max-width: 600px) {
+  .schedule-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .view-switch {
+    display: flex;
+  }
+
+  .view-switch button {
+    flex: 1;
+  }
+
+  .track-filter {
+    gap: 10px 6px;
+  }
+
+  .track-chip {
+    gap: 6px;
+    padding: 0 11px;
+    font-size: 0.8125rem;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.link-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-heading);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .unpublished {

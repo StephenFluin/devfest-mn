@@ -1304,12 +1304,98 @@ button.button.warn {
 .schedule .Business {
   --track-color: #b06000;
 }
-/* Sessions for everyone: registration, the welcome, breaks, the closing. */
+/*
+ * Sessions for everyone: registration, the welcome, breaks, the closing. A light band with a slate
+ * edge, so they mark out the day without outshining the talks. While a track is picked out they
+ * show just the title.
+ */
 .schedule .all {
-  --track-color: #656f78;
+  --track-color: color-mix(in srgb, #656f78 16%, var(--color-bg));
+  box-shadow: inset 4px 0 #656f78;
+}
+.schedule .session.all,
+.schedule .session.all a {
+  color: var(--color-text);
+}
+.schedule.filtering .session.all > div:not(.title),
+.schedule.filtering .session.all a > div:not(.title) {
+  display: none;
 }
 .schedule .Keynote {
   --track-color: #f39c12;
+}
+
+/*
+ * Talks outside the chosen track keep their place in the day, faded well back (pointing at one brings
+ * it up), so the grid doesn't move when the filter changes. In the phone-sized list they shrink to
+ * just a title.
+ */
+.schedule .session.dimmed {
+  --track-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-soft);
+  opacity: 0.4;
+}
+.schedule .session.dimmed,
+.schedule .session.dimmed a {
+  color: var(--color-text);
+}
+.schedule.small .session.dimmed .title {
+  font-size: 1em;
+}
+.schedule.small .session.dimmed > div:not(.title) {
+  display: none;
+}
+/* In the grid they keep their size, showing just the title until you point at them. */
+.schedule.big .session.dimmed a > div:not(.title),
+.schedule.big .session.dimmed > div {
+  opacity: 0;
+  visibility: hidden;
+}
+.schedule.big .session.dimmed:is(:hover, :focus-within) {
+  --track-color: var(--color-surface-strong);
+  opacity: 1;
+}
+.schedule.big .session.dimmed:is(:hover, :focus-within),
+.schedule.big .session.dimmed:is(:hover, :focus-within) a {
+  color: var(--color-text);
+}
+.schedule.big .session.dimmed:is(:hover, :focus-within) a > div,
+.schedule.big .session.dimmed:is(:hover, :focus-within) > div {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Changing the track cross-fades the cells in place. */
+  .schedule .session,
+  .schedule .session a {
+    transition:
+      background-color 240ms ease,
+      color 240ms ease,
+      box-shadow 240ms ease,
+      opacity 240ms ease;
+  }
+  .schedule.big .session a > div,
+  .schedule.big .session > div {
+    transition:
+      opacity 240ms ease,
+      visibility 240ms;
+  }
+}
+
+/* A star on talks saved to My Agenda; on a faded talk it takes the link color to stand out. */
+.schedule .session.in-agenda {
+  position: relative;
+  padding-inline: 26px;
+}
+.schedule .agenda-mark {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 15px;
+  height: 15px;
+}
+.schedule .session.dimmed .agenda-mark {
+  color: var(--color-heading);
 }
 
 /* The key to the track colors, under the schedule. */
@@ -1333,6 +1419,9 @@ button.button.warn {
   height: 16px;
   padding: 0;
   border-radius: 4px;
+}
+.schedule.legend .swatch.all {
+  box-shadow: inset 0 0 0 1.5px #656f78;
 }
 
 .schedule .lunch div {
