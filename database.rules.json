@@ -96,6 +96,7 @@
         "showSchedule": { ".validate": "newData.isBoolean()" },
         "showSponsor": { ".validate": "newData.isBoolean()" },
         "showRegister": { ".validate": "newData.isBoolean()" },
+        "volunteerSignUpsOpen": { ".validate": "newData.isBoolean()" },
         "travelMinutes": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
         },
@@ -226,7 +227,7 @@
         }
       },
       "volunteerRoles": {
-        ".read": "root.child('admin/'+auth.uid).exists()",
+        ".read": true,
         ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
         "$role_id": {
           ".validate": "newData.hasChildren(['name'])",
@@ -239,7 +240,7 @@
         }
       },
       "volunteerShifts": {
-        ".read": "root.child('admin/'+auth.uid).exists()",
+        ".read": true,
         ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
         "$shift_id": {
           ".validate": "newData.hasChildren(['role', 'start', 'end', 'needed']) && newData.parent().parent().child('volunteerRoles/' + newData.child('role').val()).exists()",
@@ -272,6 +273,7 @@
         ".read": "root.child('admin/'+auth.uid).exists()",
         ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
         "$volunteer_key": {
+          ".read": "auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $volunteer_key",
           ".validate": "newData.hasChildren(['email', 'name']) && newData.child('email').isString() && newData.child('email').val().toLowerCase().replace('.', ',') === $volunteer_key",
           "email": { ".validate": "newData.isString() && newData.val().length <= 254" },
           "name": {

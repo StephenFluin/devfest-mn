@@ -7,11 +7,12 @@ import { MatInputModule } from '@angular/material/input';
 import { DataService, Settings } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
+import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 /**
  * The site-wide settings admins change without a deploy: announcing the schedule, taking down
- * the Sponsor link for the day of the event, ticket sales, and the travel time between back-to-back
- * talks. Also where non-admins land, to be told they aren't one yet.
+ * the Sponsor link for the day of the event, ticket sales, volunteer sign-ups, and the travel time
+ * between back-to-back talks. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -126,6 +127,39 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
         </mat-slide-toggle>
       </section>
 
+      <section class="card setting" aria-labelledby="volunteer-heading">
+        <div>
+          <h3 id="volunteer-heading">Volunteer sign-ups</h3>
+          @if (!ds.volunteerSignUpsSwitch()) {
+            <p>
+              <strong>Closed.</strong> The site has no Volunteer link, and
+              <a routerLink="/volunteer">/volunteer</a> says sign-ups aren't open yet.
+            </p>
+          } @else if (volunteerSignUpsOpen()) {
+            <p>
+              <strong>Open.</strong> The home page, ticket page and call for speakers link to
+              <a routerLink="/volunteer">/volunteer</a>, where anyone signed in with Google can take
+              a shift.
+            </p>
+          } @else {
+            <p>
+              <strong>The event is over.</strong> Sign-ups closed by themselves after the event day,
+              whatever this switch says.
+            </p>
+          }
+          <p class="muted">
+            Add the roles and shifts on <a routerLink="/admin/volunteers">Volunteers</a> first. Each
+            shift stops taking sign-ups when it starts, and volunteers can cancel until then.
+          </p>
+        </div>
+        <mat-slide-toggle
+          [checked]="ds.volunteerSignUpsSwitch()"
+          (change)="set('volunteerSignUpsOpen', $event, ds.volunteerSignUpsSwitch)"
+        >
+          Open volunteer sign-ups
+        </mat-slide-toggle>
+      </section>
+
       <section class="card setting" aria-labelledby="travel-heading">
         <div>
           <h3 id="travel-heading">Travel time</h3>
@@ -193,6 +227,7 @@ export class SiteSettingsComponent {
   auth = inject(AuthService);
   ds = inject(DataService);
   ticketsOnSale = ticketsOnSale();
+  volunteerSignUpsOpen = volunteerSignUpsOpen();
 
   /** Published sessions the schedule can't place yet: no start time, or no room unless it's for everyone. */
   unplaced = computed(
@@ -210,7 +245,7 @@ export class SiteSettingsComponent {
 
   /** Saves a switch for everyone right away; `saved` is what the site has now. */
   async set(
-    key: 'showSchedule' | 'showSponsor' | 'showRegister',
+    key: 'showSchedule' | 'showSponsor' | 'showRegister' | 'volunteerSignUpsOpen',
     change: MatSlideToggleChange,
     saved: () => boolean,
   ) {
