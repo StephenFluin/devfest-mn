@@ -324,3 +324,55 @@ html {
       background-color 0.15s;
   }
 }
+
+/*
+ * Printing an admin page prints just the page: no site header or footer, admin sidebar, or
+ * buttons, in black on white. Pages mark anything else to leave out with .no-print.
+ */
+@media print {
+  body:has(.admin) #header-bar,
+  body:has(.admin) footer,
+  .admin .sidebar,
+  .admin .topbar,
+  .admin .no-print,
+  .admin button:not(.sort) {
+    display: none !important;
+  }
+  html,
+  body:has(.admin) {
+    color-scheme: light;
+    background: #fff;
+  }
+  .admin {
+    max-width: none;
+    padding: 0;
+    color: #000;
+    font-size: 11pt;
+  }
+  .admin .layout {
+    display: block;
+  }
+  .admin .card {
+    background: none;
+  }
+  .admin .table-wrap {
+    overflow: visible;
+    border-color: #000;
+  }
+  .admin table.data th {
+    position: static;
+    background: none;
+    color: #000;
+  }
+  .admin table.data th,
+  .admin table.data td {
+    padding: 6px 8px;
+    border-bottom-color: #999;
+  }
+  .admin table.data tr {
+    break-inside: avoid;
+  }
+  .admin .muted {
+    color: #333;
+  }
+}

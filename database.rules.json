@@ -120,7 +120,7 @@
         ".read": true,
         ".indexOn": "title",
         "$session_id": {
-          ".write": "$year.matches(/^devfest[0-9]{4}$/) && (root.child('admin/'+auth.uid).exists() || root.child($year+'/volunteers/'+auth.uid).exists())"
+          ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()"
         }
       },
       "speakers": {
@@ -240,25 +240,60 @@
           }
         }
       },
-      "volunteers": {
+      "volunteerRoles": {
         ".read": "root.child('admin/'+auth.uid).exists()",
         ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
-        "$user_id": {
-          ".read": "$user_id === auth.uid",
-          ".write": "$year.matches(/^devfest[0-9]{4}$/) && $user_id === auth.uid && newData.exists() && auth.token.email_verified === true && root.child($year + '/volunteerEmails/' + auth.token.email.toLowerCase().replace('.', ',')).exists()",
-          ".validate": "!newData.exists() || root.child('admin/'+auth.uid).exists() || newData.child('email').val() === auth.token.email"
+        "$role_id": {
+          ".validate": "newData.hasChildren(['name'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          },
+          "description": { ".validate": "newData.isString() && newData.val().length <= 1000" },
+          "order": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
         }
       },
-      "volunteerEmails": {
+      "volunteerShifts": {
         ".read": "root.child('admin/'+auth.uid).exists()",
-        "$email_key": {
-          ".read": "auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $email_key",
-          ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
-          ".validate": "newData.hasChildren(['email', 'addedAt']) && newData.child('email').isString() && newData.child('email').val().toLowerCase().replace('.', ',') === $email_key",
+        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
+        "$shift_id": {
+          ".validate": "newData.hasChildren(['role', 'start', 'end', 'needed']) && newData.parent().parent().child('volunteerRoles/' + newData.child('role').val()).exists()",
+          "role": { ".validate": "newData.isString()" },
+          "start": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00[+-][0-9]{2}:[0-9]{2}$/)"
+          },
+          "end": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00[+-][0-9]{2}:[0-9]{2}$/)"
+          },
+          "needed": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 200 && newData.val() % 1 === 0"
+          },
+          "$other": { ".validate": false }
+        }
+      },
+      "volunteerSignups": {
+        ".read": "root.child('admin/'+auth.uid).exists()",
+        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
+        "$shift_id": {
+          "$volunteer_key": {
+            ".validate": "newData.parent().parent().parent().child('volunteerShifts/' + $shift_id).exists() && newData.parent().parent().parent().child('volunteerProfiles/' + $volunteer_key).exists()",
+            "signedUpAt": { ".validate": "newData.val() === now || newData.isNumber()" },
+            "addedBy": { ".validate": "newData.isString() && newData.val().length <= 254" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
+      "volunteerProfiles": {
+        ".read": "root.child('admin/'+auth.uid).exists()",
+        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
+        "$volunteer_key": {
+          ".validate": "newData.hasChildren(['email', 'name']) && newData.child('email').isString() && newData.child('email').val().toLowerCase().replace('.', ',') === $volunteer_key",
           "email": { ".validate": "newData.isString() && newData.val().length <= 254" },
-          "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
-          "addedBy": { ".validate": "newData.isString() && newData.val().length <= 254" },
-          "addedAt": { ".validate": "newData.val() === now || newData.isNumber()" },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "phone": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "note": { ".validate": "newData.isString() && newData.val().length <= 500" },
           "$other": { ".validate": false }
         }
       },

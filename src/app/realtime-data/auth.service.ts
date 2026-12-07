@@ -14,7 +14,6 @@ import type { Auth, User } from 'firebase/auth';
 import { get, ref, serverTimestamp, set } from 'firebase/database';
 
 import { DATABASE, FIREBASE_APP, objectResource } from './firebase';
-import { environment } from '../../environments/environment';
 
 /** The longest to hold back who's signed in while the first page hydrates (see AuthService.hydrated). */
 const HYDRATION_WAIT_MS = 5000;
@@ -138,9 +137,9 @@ export class AuthService {
   }
 
   /**
-   * Admins and volunteers are invited by email (/admin/admins, /admin/volunteers). When someone
-   * signs in with an invited, Google-verified email, this records them under their uid, which is
-   * what the database rules check. The rules only allow it for an invite matching the sign-in.
+   * Admins are invited by email (/admin/admins). When someone signs in with an invited,
+   * Google-verified email, this records them under their uid, which is what the database rules
+   * check. The rules only allow it for an invite matching the sign-in.
    */
   private async claimInvites(user: User) {
     if (!user.email || !user.emailVerified) return;
@@ -247,13 +246,7 @@ function writeHint(signedIn: boolean) {
 }
 
 /** Where invites are kept, and where someone is recorded once they accept by signing in. */
-export const INVITES = [
-  { invites: 'adminEmails', records: 'admin' },
-  {
-    invites: `devfest${environment.year}/volunteerEmails`,
-    records: `devfest${environment.year}/volunteers`,
-  },
-];
+export const INVITES = [{ invites: 'adminEmails', records: 'admin' }];
 
 /** Invite key for an email: lowercase, with dots (not allowed in keys) as commas. */
 export function inviteKey(email: string) {
