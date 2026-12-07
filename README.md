@@ -361,7 +361,8 @@ cleared is left out of that average rather than counted as zero.
 ### Managing volunteers
 
 Open **Volunteers** at `/admin/volunteers`. Any admin can manage them. The words used here (Volunteer, Role,
-Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md).
+Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md), and why it works the way it does is in
+[docs/volunteering-design.md](docs/volunteering-design.md).
 
 - **Shifts** (`/admin/volunteers/shifts`): add the Roles you need people for (Check In, Clean Up, …), then each
   Role's Shifts: a day, start and end times in Minneapolis time, and how many people are needed. The day starts
