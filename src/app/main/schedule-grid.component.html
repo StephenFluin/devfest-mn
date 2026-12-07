@@ -1,7 +1,11 @@
 @if (data()) {
   <div>
     <!-- Show the big schedule table -->
-    <table class="schedule big" [style.display]="forceMobile() ? 'none' : ''">
+    <table
+      class="schedule big"
+      [class.filtering]="!!highlight()"
+      [style.display]="forceMobile() ? 'none' : ''"
+    >
       <thead>
         <tr>
           <td></td>
@@ -24,10 +28,10 @@
               @for (room of data().rooms; track room) {
                 @if (data().gridData[time][room] && data().gridData[time][room].title) {
                   <td
-                    [rowSpan]="
-                      data().rowSpans?.[time]?.[room] ?? data().gridData[time][room].blocks
-                    "
+                    [rowSpan]="data().gridData[time][room].blocks"
                     class="{{ data().gridData[time][room].track }} session"
+                    [class.dimmed]="dimmed(data().gridData[time][room])"
+                    [class.in-agenda]="inAgenda(data().gridData[time][room])"
                     [routerLink]="[
                       data().gridData[time][room].$key,
                       slugify(data().gridData[time][room].title),
@@ -39,6 +43,9 @@
                         slugify(data().gridData[time][room].title),
                       ]"
                     >
+                      @if (inAgenda(data().gridData[time][room])) {
+                        <ng-container *ngTemplateOutlet="agendaMark"></ng-container>
+                      }
                       <div class="title">
                         {{ data().gridData[time][room].title }}
                         @if (!data().gridData[time][room].published) {
@@ -73,9 +80,6 @@
                     }
                   </td>
                 }
-                @if (data().gridData[time][room] === null) {
-                  <td></td>
-                }
                 @if (data().gridData[time][room] === 'placeholder') {
                   <td>
                     @if (auth.isAdmin()) {
@@ -96,6 +100,7 @@
               <td
                 [colSpan]="data().rooms.length"
                 class="{{ data().gridData[time].all.track }} session"
+                [class.in-agenda]="inAgenda(data().gridData[time]['all'])"
                 [routerLink]="[
                   data().gridData[time]['all'].$key,
                   slugify(data().gridData[time]['all'].title),
@@ -107,6 +112,9 @@
                     slugify(data().gridData[time]['all'].title),
                   ]"
                 >
+                  @if (inAgenda(data().gridData[time]['all'])) {
+                    <ng-container *ngTemplateOutlet="agendaMark"></ng-container>
+                  }
                   <div class="title">
                     {{ data().gridData[time]['all'].title }}
                     @if (!data().gridData[time]['all'].published) {
@@ -142,7 +150,11 @@
       </tbody>
     </table>
     <!-- OR show the long schedule list -->
-    <div class="schedule small" [style.display]="forceMobile() ? 'block' : ''">
+    <div
+      class="schedule small"
+      [class.filtering]="!!highlight()"
+      [style.display]="forceMobile() ? 'block' : ''"
+    >
       @for (time of data().startTimes; track time) {
         <div [attr.data-time]="time">
           <div class="time">{{ ds.customDateFormatter(time) }}</div>
@@ -152,12 +164,17 @@
               @if (data().gridData[time][room]?.title) {
                 <a
                   class="{{ data().gridData[time][room].track }} session"
+                  [class.dimmed]="dimmed(data().gridData[time][room])"
+                  [class.in-agenda]="inAgenda(data().gridData[time][room])"
                   [routerLink]="[
                     '/schedule',
                     data().gridData[time][room].$key,
                     slugify(data().gridData[time][room].title),
                   ]"
                 >
+                  @if (inAgenda(data().gridData[time][room])) {
+                    <ng-container *ngTemplateOutlet="agendaMark"></ng-container>
+                  }
                   <div class="title">
                     {{ data().gridData[time][room].title }}
                     @if (auth.isAdmin()) {
@@ -200,12 +217,16 @@
           @if (data().gridData[time].all) {
             <a
               class="{{ data().gridData[time].all.track }} session"
+              [class.in-agenda]="inAgenda(data().gridData[time]['all'])"
               [routerLink]="[
                 '/schedule',
                 data().gridData[time]['all'].$key,
                 slugify(data().gridData[time]['all'].title),
               ]"
             >
+              @if (inAgenda(data().gridData[time]['all'])) {
+                <ng-container *ngTemplateOutlet="agendaMark"></ng-container>
+              }
               <div class="title">
                 {{ data().gridData[time]['all'].title }}
                 @if (auth.isAdmin()) {
@@ -267,3 +288,13 @@
     }
   </div>
 }
+
+<!-- A small star on talks saved to My Agenda, so you can see them while browsing the full schedule. -->
+<ng-template #agendaMark>
+  <svg class="agenda-mark" viewBox="0 0 24 24" role="img" aria-label="In My Agenda">
+    <path
+      d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
+      fill="currentColor"
+    />
+  </svg>
+</ng-template>

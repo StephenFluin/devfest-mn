@@ -1,5 +1,5 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { DataService, Session, spansSchedule } from '../shared/data.service';
 
@@ -10,7 +10,7 @@ import { ScheduleGridComponent } from './schedule-grid.component';
 import { OurMeta } from '../our-meta.service';
 import { conferenceEvent, scheduledSessionEvents } from '../shared/event-data';
 import { TRACKS } from '../shared/tracks';
-import { filterScheduleByTrack, type Schedule } from './schedule-filter';
+import { countTalksInTrack, type Schedule } from './schedule-filter';
 
 @Component({
   templateUrl: './schedule.component.html',
@@ -23,15 +23,14 @@ export class ScheduleComponent {
   agenda = inject(AgendaService);
   private meta = inject(OurMeta);
   router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   showAgenda = signal(false);
-  readonly filterOptions = [
-    { name: null, label: 'All' },
-    ...TRACKS.filter(({ name }) => !spansSchedule({ track: name })),
-  ];
-  readonly selectedTrack = signal<string | null>(null);
-  private readonly scheduleResults = viewChild.required<ElementRef<HTMLElement>>('scheduleResults');
-  private filterAnimation?: Animation;
+  private readonly tracks = TRACKS.filter(({ name }) => !spansSchedule({ track: name }));
+  /** Kept in the URL (?track=People) so it's still chosen after opening a talk and coming back. */
+  readonly selectedTrack = signal<string | null>(
+    this.trackFromUrl(this.route.snapshot.queryParamMap.get('track')),
+  );
   /** Admins also see unpublished sessions, so they can lay out the schedule before publishing. */
   allSessions = computed(() =>
     this.buildGrid(
@@ -41,28 +40,36 @@ export class ScheduleComponent {
     ),
   );
   populatedAgenda = computed(() => this.filterToMyAgenda(this.allSessions(), this.agenda.keys()));
-  readonly filtered = computed(() => {
+  /** How many talks are in the chosen track, or null when showing all. */
+  readonly selectedCount = computed(() => {
     const track = this.selectedTrack();
-    return track ? filterScheduleByTrack(this.allSessions(), track) : null;
+    return track ? countTalksInTrack(this.allSessions(), track) : null;
   });
-  data = computed(() =>
-    this.showAgenda() ? this.populatedAgenda() : (this.filtered()?.schedule ?? this.allSessions()),
-  );
+  /** All, then each track with how many talks it has, so the chips double as the color key. */
+  readonly filterOptions = computed(() => [
+    { name: null, label: 'All', count: null },
+    ...this.tracks.map(({ name, label }) => ({
+      name,
+      label,
+      count: countTalksInTrack(this.allSessions(), name),
+    })),
+  ]);
+  data = computed(() => (this.showAgenda() ? this.populatedAgenda() : this.allSessions()));
 
   selectTrack(track: string | null) {
     if (track === this.selectedTrack()) return;
 
     this.selectedTrack.set(track);
-    this.filterAnimation?.cancel();
-    if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      this.filterAnimation = this.scheduleResults().nativeElement.animate(
-        [
-          { opacity: 0.65, transform: 'translateY(5px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 220, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' },
-      );
-    }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { track },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private trackFromUrl(track: string | null) {
+    return this.tracks.some(({ name }) => name === track) ? track : null;
   }
 
   /**
