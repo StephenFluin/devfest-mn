@@ -26,3 +26,48 @@ _Avoid_: Registration, booking, RSVP
 **Admin**:
 An organizer who manages the site's data, including Roles, Shifts and Sign-ups.
 _Avoid_: Organizer (in the site's own language), moderator
+
+## Speakers
+
+**Speaker link**:
+The private URL a speaker uses to edit their own profile and sessions, without signing in.
+_Avoid_: Invite link, edit link, private link, unique link
+
+**Invite**:
+The Admin's action that creates a speaker link and emails it to the speaker.
+_Avoid_: Using "invite" for the link itself
+
+**Speaker page**:
+The public page that shows a published speaker's profile and sessions.
+_Avoid_: Speaker profile page (ambiguous with the page behind the speaker link)
+
+**Placeholder title**:
+The title an invited speaker's session starts with, "<Name>'s session", until the speaker writes a real one.
+
+## Getting a speaker ready
+
+**Speaker checklist**:
+The list of things a speaker still needs to provide for their profile and for each of their sessions.
+_Avoid_: Task list, to-do list, onboarding
+
+**Checklist item**:
+One thing on the speaker checklist, such as a headshot, a bio or a session description. It counts as done only once it's saved.
+
+**Required item**:
+A checklist item that must be done before the speaker is ready.
+
+**Later item**:
+A checklist item that is shown but not yet required, such as the slides link months before the event.
+_Avoid_: Optional item
+
+**Ready**:
+Every required item on a speaker's checklist is done.
+_Avoid_: Complete, finished, confirmed
+
+**Time confirmation**:
+A speaker's statement that they will be in the room for their session at its scheduled time and room and will finish on time. It applies to the exact time, room and length they saw, so a schedule change undoes it.
+_Avoid_: Acknowledgement, RSVP, sign-off
+
+**Speaker planning**:
+The Admins' view of every speaker and what each speaker, and the Admins, still have to do.
+_Avoid_: Speaker management, speaker admin
