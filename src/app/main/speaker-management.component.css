@@ -38,8 +38,7 @@
   padding-block: 12px;
 }
 .actions,
-.filters,
-.views {
+.filters {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -79,15 +78,13 @@ button {
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
-.views {
-  gap: 0;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-.views button[aria-pressed='true'] {
-  background: var(--color-heading);
-  color: var(--color-bg);
+.planning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--color-heading);
+  font-weight: 500;
 }
 svg {
   width: 16px;
