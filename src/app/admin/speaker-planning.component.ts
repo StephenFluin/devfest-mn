@@ -134,7 +134,7 @@ function needOf(item: ChecklistItem): Need | undefined {
             <th scope="col" class="text">Speaker</th>
             <th scope="col" class="text">Talks</th>
             <th scope="col" class="text">Speaker to do</th>
-            <th scope="col" class="text">Organizers to do</th>
+            <th scope="col" class="text">Admins to do</th>
             <th scope="col" class="text">Time</th>
             <th scope="col" class="text">Last edited</th>
             <th scope="col" class="text">Speaker link</th>

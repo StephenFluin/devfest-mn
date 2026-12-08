@@ -122,7 +122,7 @@ the Program group of the admin nav. It mirrors Session planning:
   Unpublished 6". Clicking a tile filters the table to those speakers.
 - **Filter chips** (All, Ready, Not ready, Unpublished) and a search box.
 - **A table**, one row per speaker: photo thumbnail, name, sessions, **Speaker to do** (their open required
-  items), **Organizers to do** (publish the speaker, email the speaker link if it was never sent), time
+  items), **Admins to do** (publish the speaker, email the speaker link if it was never sent), time
   confirmed (per session), last edited, and the speaker link.
 - Clicking a speaker opens the admin speaker editor, whose Back button returns to Speaker planning.
 

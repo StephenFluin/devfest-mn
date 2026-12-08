@@ -504,7 +504,7 @@ to its field. The words are defined in [GLOSSARY.md](GLOSSARY.md), and the decis
 - **Time slot:** once **Show the schedule** is on and a published talk has a time and a room, each speaker
   confirms they'll be there and finish on time. A confirmation is for the start time, room and length it was
   given, so moving the talk asks the speaker to confirm again; a different end time from Travel time doesn't
-  ([ADR 0001](docs/adr/0001-time-confirmation-records-the-slot.md)).
+  ([ADR 0002](docs/adr/0002-time-confirmation-records-the-slot.md)).
 - **Slides link:** shown under "Around your talk", but not required.
 
 Items count as done once they're saved. A speaker with every required item done is **ready**; being ready

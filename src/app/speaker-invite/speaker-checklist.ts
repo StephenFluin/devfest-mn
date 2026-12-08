@@ -12,7 +12,7 @@ import { placeholderSessionTitle } from './speaker-session-edit';
 /**
  * A speaker's time confirmation for one session, stored at timeConfirmations/<session>/<speaker>.
  * It records the slot they agreed to, so it stops counting once an organizer changes the session's
- * start time, room or length (see docs/adr/0001-time-confirmation-records-the-slot.md).
+ * start time, room or length (see docs/adr/0002-time-confirmation-records-the-slot.md).
  */
 export interface TimeConfirmation {
   startTime: string;
