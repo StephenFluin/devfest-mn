@@ -48,6 +48,12 @@ export const AdminRoutes: Routes = [
                   import('./session-planning.component').then((m) => m.SessionPlanningComponent),
               },
               {
+                path: 'speakers',
+                pathMatch: 'full',
+                loadComponent: () =>
+                  import('./speaker-planning.component').then((m) => m.SpeakerPlanningComponent),
+              },
+              {
                 path: 'edit-log',
                 loadComponent: () => import('./edit-log.component').then((m) => m.EditLogComponent),
               },

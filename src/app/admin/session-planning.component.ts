@@ -7,7 +7,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { objectResource } from '../realtime-data/firebase';
 import { DataService, Session, Speaker } from '../shared/data.service';
 import { withOffset } from '../shared/event-data';
-import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
+import { descriptionDone, titleDone } from '../speaker-invite/speaker-checklist';
 
 /** Where this page lives; editors opened from it come back here. */
 export const SESSION_PLANNING_PATH = '/admin/sessions';
@@ -43,16 +43,14 @@ const timeFormat = new Intl.DateTimeFormat('en-US', {
 /** What a session still needs before it's ready, in the order an organizer would do it. */
 function todosFor(session: Session, speakers: SpeakerRow[]): string[] {
   const todos: string[] = [];
-  const title = session.title?.trim();
   const found = speakers.filter((row) => row.speaker).map((row) => row.speaker);
-  if (!title) {
+  const nameOf = (key: string) => speakers.find((row) => row.key === key)?.speaker?.name;
+  if (!session.title?.trim()) {
     todos.push('Add a title');
-  } else if (
-    found.some((speaker) => speaker.name && title === placeholderSessionTitle(speaker.name))
-  ) {
+  } else if (!titleDone(session, nameOf)) {
     todos.push('Speaker to write a title');
   }
-  if (speakers.length && !session.description?.trim()) todos.push('Add a description');
+  if (speakers.length && !descriptionDone(session)) todos.push('Add a description');
   if (speakers.some((row) => !row.speaker)) todos.push('Fix missing speaker');
   const unpublished = found.filter((speaker) => !speaker.published).length;
   if (unpublished) todos.push(unpublished === 1 ? 'Publish speaker' : 'Publish speakers');

@@ -492,6 +492,35 @@ the emulators.
 To revoke a link, delete its entry under `devfest<year>/speakerInvites` in the Realtime Database console;
 subsequent server saves are rejected right away.
 
+### The speaker checklist and Speaker planning
+
+A speaker's link opens on their **speaker checklist**: how much is done, and a row per item that takes them
+to its field. The words are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind it are in
+[docs/speaker-checklist/spec.md](docs/speaker-checklist/spec.md).
+
+- **Profile:** headshot, name, bio, and at least one link (website, LinkedIn, X, Bluesky or Mastodon).
+- **Each talk:** a title (the placeholder "<Name>'s session" doesn't count) and a description, shared by
+  everyone presenting it.
+- **Time slot:** once **Show the schedule** is on and a published talk has a time and a room, each speaker
+  confirms they'll be there and finish on time. A confirmation is for the start time, room and length it was
+  given, so moving the talk asks the speaker to confirm again; a different end time from Travel time doesn't
+  ([ADR 0001](docs/adr/0001-time-confirmation-records-the-slot.md)).
+- **Slides link:** shown under "Around your talk", but not required.
+
+Items count as done once they're saved. A speaker with every required item done is **ready**; being ready
+doesn't publish or unlock anything. On phones, a bar at the bottom saves everything that isn't saved yet.
+
+Organizers see every speaker's checklist on **Speaker planning** (`/admin/speakers`): counts of what's
+missing (click one to see those speakers), what each speaker still has to do, what we still owe them
+(publishing them, creating or emailing their speaker link), whether they've confirmed their time, and their
+speaker link to copy. The admin speaker editor shows the same checklist and has **Mark time confirmed** for a
+speaker who confirmed some other way. Time confirmations show in the session's edit log.
+
+Speakers confirm through the server (`POST /api/speaker-edit/<token>/sessions/<key>/confirm-time`), which
+records the talk's current slot at `devfest<year>/timeConfirmations/<session>/<speaker>`. Anyone can read
+these, like the schedule; only admins can write them from the browser. This needs the database rules
+deployed (see [How the site is built and deployed](#how-the-site-is-built-and-deployed)).
+
 ### Edit log: who changed a speaker or session
 
 Every change to a speaker or session is noted in the edit log: when, who, and each changed field's value before
