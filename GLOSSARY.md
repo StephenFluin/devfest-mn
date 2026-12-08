@@ -17,7 +17,7 @@ _Avoid_: Job, position, task
 **Shift**:
 One Role during one time window, in Minneapolis time, with the number of Volunteers needed. A Role can have
 many Shifts, and they can fall on days other than the event day, such as setup the night before.
-_Avoid_: Slot, time slot
+_Avoid_: Slot, time slot (a Time slot is a talk's, not a Volunteer's)
 
 **Sign-up**:
 One Volunteer taking a place on one Shift.
@@ -64,8 +64,13 @@ _Avoid_: Optional item
 Every required item on a speaker's checklist is done.
 _Avoid_: Complete, finished, confirmed
 
+**Time slot**:
+When and where a talk happens: its start time, room and length. Only talks have Time slots; a Volunteer's
+time is a Shift.
+_Avoid_: Shift, session time
+
 **Time confirmation**:
-A speaker's statement that they will be in the room for their session at its scheduled time and room and will finish on time. It applies to the exact time, room and length they saw, so a schedule change undoes it.
+A speaker's statement that they will be in the room for their talk's Time slot and will finish on time. It applies to the exact Time slot they saw, so moving the talk undoes it.
 _Avoid_: Acknowledgement, RSVP, sign-off
 
 **Speaker planning**:
