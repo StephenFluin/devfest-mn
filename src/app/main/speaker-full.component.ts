@@ -12,6 +12,7 @@ import { DataService, Session, Speaker } from '../shared/data.service';
 import { slugify, summarize } from '../shared/slug';
 import { speakerLinks } from '../shared/speaker-links';
 import { conferenceEvent, sessionEvent } from '../shared/event-data';
+import { speakerMarkdownUrl } from '../shared/llms';
 
 /** An absolute URL for an image that may be stored as a site-relative path. */
 const absolute = (url: string) => (url.startsWith('/') ? `${environment.siteUrl}${url}` : url);
@@ -50,6 +51,8 @@ export class SpeakerFullComponent {
       const sessions = this.sessions();
       meta.setPageTitle(`${speaker.name} – Speaking at DevFestMN ${environment.year}`);
       meta.setCanonical(path);
+      // Only published speakers have a Markdown copy; an admin previewing one gets no link.
+      meta.setMarkdown(speaker.published ? speakerMarkdownUrl(speaker) : null);
       meta.setDescription(describe(speaker, sessions));
       meta.setType('profile');
       const alt = `${speaker.name}, speaker at DevFestMN ${environment.year}`;
