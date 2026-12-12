@@ -304,11 +304,32 @@ Speakers are added in the admin (`/admin/speakers/new/edit`) and only appear pub
    the admin.
 
 Sessions have the same **Published** checkbox (in the session editor). Unpublished sessions are left out of the
-schedule, session pages, speaker pages, share cards, calendar files and the sitemap; admins still see them on
+schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`; admins still see them on
 `/schedule` and `/sessions`, marked **Not published**, so they can lay out the day before announcing it. A
 session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
 unpublished. The flag only hides sessions on the site: like unpublished speakers, they can still be read from the
 database, so don't put anything secret in them.
+
+### Markdown for AI assistants (llms.txt)
+
+AI assistants and other tools that read text rather than pages get the event as Markdown, built by the server
+on each request from the same public data as the site (`src/llms-routes.ts`, written by
+`src/app/shared/llms.ts`):
+
+- `https://devfest.mn/llms.txt` is the index, in the [llms.txt](https://llmstxt.org) format: what the event
+  is, the pages that are switched on, and a link to every published session and speaker.
+- Every published speaker and session has a Markdown copy at its page's address plus `.md`, such as
+  `/speakers/<key>/<name-slug>.md` and `/schedule/<key>/<title-slug>.md`.
+
+Only what's live appears, with nothing to turn on: unpublished speakers and sessions are left out (their `.md`
+addresses answer 404), times and rooms appear once the schedule is announced, and the Tickets, Schedule, Call
+for speakers, and Sponsors links follow their Site settings switches. A change in the admin shows up within a
+few minutes.
+
+Pages say where these are in their `<head>`: every page has a `<link rel="alternate" type="text/markdown">` to
+`/llms.txt` (in `src/index.html`), and speaker and session pages add one to their own Markdown copy
+(`OurMeta.setMarkdown`). The `.md` responses name their page as canonical in a `Link` header, so search engines
+index the page and not the copy.
 
 ### Site settings through the year
 
