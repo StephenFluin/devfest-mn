@@ -33,6 +33,7 @@ import { publicDatabase, rateLimiter, readJson, serviceDatabase } from './server
 import { UntypedJson } from './app/shared/untyped-json';
 import { BurndownOrder, discountKey, DiscountUsage, PROMO_CODE } from './app/shared/campaign';
 import { addCampaignRoutes } from './campaign-routes';
+import { addLlmsRoutes } from './llms-routes';
 
 // Set timezone to Central Time for SSR
 process.env['TZ'] = 'America/Chicago';
@@ -994,6 +995,7 @@ app.post(
 
 addVisitAnalytics(app);
 addCampaignRoutes(app);
+addLlmsRoutes(app);
 
 /**
  * Serve static files from /browser. Build output with a content hash in its name (main-AB12cd34.js)
