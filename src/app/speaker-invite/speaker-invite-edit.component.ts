@@ -15,10 +15,13 @@ import { FormsModule } from '@angular/forms';
 import { signInAnonymously } from 'firebase/auth';
 import { get, set } from 'firebase/database';
 
+import { environment } from '../../environments/environment';
 import { DataService, Speaker, SpeakerInvite } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from './speaker-kit.component';
 import { SpeakerSessionsComponent } from './speaker-sessions.component';
+import { SpeakerChecklistComponent } from './speaker-checklist.component';
+import { speakerChecklist } from './speaker-checklist';
 import {
   formChanged,
   mergeDraft,
@@ -49,38 +52,81 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
         }
         @case ('resolved') {
           @if (speaker(); as speaker) {
-            <h1>Your DevFestMN speaker profile</h1>
-            @if (speaker.published) {
-              <section class="kit">
-                <h2>Share your session</h2>
-                <p>
-                  Your page is live. Your followers and colleagues are exactly who DevFestMN is for,
-                  so a post from you reaches people we can't. Here's one ready for each network;
-                  edit away.
-                </p>
-                <app-speaker-kit [speaker]="speaker" />
-              </section>
-            } @else {
-              <section class="kit">
-                <h2>Share your session</h2>
-                <p>
-                  Once we publish your profile, your share card, your personal link and a ready-made
-                  post for each network will appear here.
-                </p>
-              </section>
+            <header class="intro">
+              <p class="eyebrow">DevFestMN {{ year }} · Speaker</p>
+              <h1>Hi{{ firstName() ? ', ' + firstName() : '' }}!</h1>
+              <p class="lede">
+                This is your private speaker page. Work through the checklist and we'll take it from
+                there. Come back any time to make changes.
+              </p>
+              <p class="private">
+                Anyone with this page's link can edit your profile, so please keep it private.
+              </p>
+            </header>
+
+            @if (checklist(); as list) {
+              <app-speaker-checklist
+                [checklist]="list"
+                [unsaved]="unsavedItems()"
+                [locked]="lockedItems()"
+              />
             }
-            <p>
-              Anyone with this page's link can edit your profile, so please keep it private. Your
-              profile appears on the site once we publish your session.
-            </p>
-            <form (ngSubmit)="save(speaker)">
+
+            <form class="card profile" (ngSubmit)="save(speaker)">
+              <h2>Your profile</h2>
+              <p class="muted">
+                Shown on your speaker page once we publish it.
+                @if (!speaker.published) {
+                  It isn't public yet.
+                }
+              </p>
+              <div class="photo">
+                @if (speaker.imageUrl) {
+                  <img class="preview" [src]="speaker.imageUrl" alt="Your headshot" />
+                } @else {
+                  <div class="preview empty" aria-hidden="true">No photo yet</div>
+                }
+                <div class="photo-fields">
+                  <label
+                    >Headshot (PNG, JPEG or WebP, under 5 MB)
+                    <input
+                      id="field-photo"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      [disabled]="uploading()"
+                      (change)="upload(speaker, $event)"
+                  /></label>
+                  @if (uploadStatus(); as uploadStatus) {
+                    <p role="status" class="field-note">{{ uploadStatus }}</p>
+                  }
+                  <label
+                    >Or a photo URL
+                    <input
+                      name="imageUrl"
+                      type="url"
+                      [(ngModel)]="speaker.imageUrl"
+                      [maxlength]="limits.imageUrl"
+                  /></label>
+                </div>
+              </div>
               <label
                 >Name
-                <input name="name" [(ngModel)]="speaker.name" required [maxlength]="limits.name"
+                <input
+                  id="field-name"
+                  name="name"
+                  [(ngModel)]="speaker.name"
+                  required
+                  [maxlength]="limits.name"
               /></label>
               <label
-                >Bio (Markdown)
+                >Company
+                <input name="company" [(ngModel)]="speaker.company" [maxlength]="limits.company"
+              /></label>
+              <label
+                >Bio
+                <span class="label-note">A short paragraph about you. Markdown is fine.</span>
                 <textarea
+                  id="field-bio"
                   name="bio"
                   [(ngModel)]="speaker.bio"
                   rows="8"
@@ -94,37 +140,13 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
                   <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
                 </p>
               }
-              <label
-                >Company
-                <input name="company" [(ngModel)]="speaker.company" [maxlength]="limits.company"
-              /></label>
-              <label
-                >Photo (PNG, JPEG or WebP, under 5 MB)
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  [disabled]="uploading()"
-                  (change)="upload(speaker, $event)"
-              /></label>
-              @if (uploadStatus(); as uploadStatus) {
-                <p role="status">{{ uploadStatus }}</p>
-              }
-              @if (speaker.imageUrl) {
-                <img class="preview" [src]="speaker.imageUrl" alt="Your photo" />
-              }
-              <label
-                >Or a photo URL
-                <input
-                  name="imageUrl"
-                  type="url"
-                  [(ngModel)]="speaker.imageUrl"
-                  [maxlength]="limits.imageUrl"
-              /></label>
               <fieldset class="links">
-                <legend>Where people can find you (all optional)</legend>
+                <legend>Where people can find you</legend>
+                <p class="muted">At least one, please. Add as many as you like.</p>
                 <label
                   >Website
                   <input
+                    id="field-links"
                     name="website"
                     type="url"
                     [(ngModel)]="speaker.website"
@@ -139,7 +161,7 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
                     [maxlength]="limits.linkedin"
                 /></label>
                 <label
-                  >Twitter / X handle
+                  >X handle
                   <input
                     name="twitter"
                     [(ngModel)]="speaker.twitter"
@@ -163,15 +185,48 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
                     [maxlength]="limits.mastodon"
                 /></label>
               </fieldset>
-              <button type="submit" [disabled]="saving()">Save profile</button>
-              @if (status(); as status) {
-                <span role="status">{{ status }}</span>
-              }
+              <div class="actions">
+                <button type="submit" [disabled]="saving()">Save profile</button>
+                @if (status(); as status) {
+                  <span role="status">{{ status }}</span>
+                }
+              </div>
             </form>
+
             <section class="sessions">
-              <h2>{{ sessionCount() === 1 ? 'Your session' : 'Your sessions' }}</h2>
-              <app-speaker-sessions [speakerKey]="speaker.$key" [token]="token()" />
+              <h2>{{ sessionCount() === 1 ? 'Your talk' : 'Your talks' }}</h2>
+              <app-speaker-sessions
+                [speakerKey]="speaker.$key"
+                [token]="token()"
+                [checklist]="checklist()"
+              />
             </section>
+
+            <section class="card kit">
+              <h2>Share your session</h2>
+              @if (speaker.published) {
+                <p>
+                  Your page is live. Your followers and colleagues are exactly who DevFestMN is for,
+                  so a post from you reaches people we can't. Here's one ready for each network;
+                  edit away.
+                </p>
+                <app-speaker-kit [speaker]="speaker" />
+              } @else {
+                <p class="muted">
+                  Once we publish your profile, your share card, your personal link and a ready-made
+                  post for each network will appear here.
+                </p>
+              }
+            </section>
+
+            @if (hasUnsavedChanges()) {
+              <div class="unsaved-bar" role="region" aria-label="Unsaved changes">
+                <span>You have unsaved changes</span>
+                <button type="button" [disabled]="savingAll()" (click)="saveAll()">
+                  {{ savingAll() ? 'Saving…' : 'Save' }}
+                </button>
+              </div>
+            }
           } @else {
             <p>Loading your profile...</p>
           }
@@ -184,22 +239,81 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
   `,
   styles: `
     .invite-edit {
-      max-width: 640px;
+      max-width: 680px;
       margin: 0 auto;
-      padding: 16px;
+      padding: 16px 16px 48px;
       text-align: left;
+    }
+    .intro {
+      margin: 8px 0 24px;
+    }
+    .eyebrow {
+      margin: 0;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--color-heading);
+    }
+    h1 {
+      margin: 4px 0 8px;
+      font-size: 32px;
+    }
+    h2 {
+      margin: 16px 0 4px;
+      font-size: 22px;
+      letter-spacing: 0.5px;
+      text-transform: none;
+      color: var(--color-text);
+    }
+    .lede {
+      font-size: 17px;
+      line-height: 1.5;
+    }
+    .private {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--color-text-muted);
+    }
+    .card {
+      padding: 4px 20px 20px;
+      margin: 24px 0;
+      border: 1px solid var(--color-border-soft);
+      border-radius: 12px;
     }
     label {
       display: block;
       margin: 16px 0;
+      font-weight: bold;
+    }
+    .label-note {
+      display: block;
+      font-weight: normal;
+      font-size: 14px;
+      color: var(--color-text-muted);
     }
     input,
     textarea {
       display: block;
       width: 100%;
+      min-height: 44px;
       box-sizing: border-box;
+      margin-top: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--color-border-soft);
+      border-radius: 6px;
+      background: var(--color-bg);
+      color: var(--color-text);
       font: inherit;
-      padding: 6px;
+      font-weight: normal;
+    }
+    input[type='file'] {
+      padding: 8px;
+    }
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--color-heading);
+      outline-offset: 1px;
     }
     input:disabled,
     textarea:disabled {
@@ -213,6 +327,35 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
       margin: -8px 0 16px;
       font-size: 0.9em;
     }
+    .photo {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      margin-top: 16px;
+    }
+    .photo-fields {
+      flex: 1;
+      min-width: 0;
+    }
+    .photo-fields label:first-child {
+      margin-top: 0;
+    }
+    .preview {
+      flex: none;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .preview.empty {
+      display: grid;
+      place-items: center;
+      padding: 8px;
+      border: 2px dashed var(--color-border-soft);
+      font-size: 12px;
+      text-align: center;
+      color: var(--color-text-muted);
+    }
     .links {
       margin: 24px 0;
       padding: 0 16px;
@@ -223,25 +366,63 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
       padding: 0 6px;
       font-weight: bold;
     }
-    .preview {
-      max-width: 160px;
-      max-height: 160px;
+    .links > p {
+      margin: 4px 0 0;
+      font-size: 14px;
     }
-    .kit {
-      padding: 24px;
-      margin: 24px 0;
-      border: 1px solid var(--color-border-soft);
-      border-radius: 8px;
-      text-align: left;
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
     }
-    .kit h2 {
-      margin-top: 0;
+    .actions button {
+      margin: 0;
+      min-height: 44px;
+      padding: 10px 20px;
+      font-size: 16px;
     }
     .sessions {
       margin-top: 32px;
+      padding: 0;
+      text-align: left;
+    }
+    .kit {
+      text-align: left;
+    }
+    .kit h2 {
+      margin-top: 16px;
+    }
+    .unsaved-bar {
+      display: none;
+    }
+    @media (max-width: 720px) {
+      .unsaved-bar {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 -16px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--color-border-soft);
+        background: var(--color-bg);
+        box-shadow: 0 -4px 12px rgb(0 0 0 / 12%);
+        font-weight: bold;
+      }
+      .unsaved-bar button {
+        margin: 0;
+        min-height: 44px;
+        padding: 10px 24px;
+        font-size: 16px;
+      }
+      .photo {
+        flex-direction: column;
+      }
     }
   `,
-  imports: [FormsModule, SpeakerKitComponent, SpeakerSessionsComponent],
+  imports: [FormsModule, SpeakerChecklistComponent, SpeakerKitComponent, SpeakerSessionsComponent],
 })
 export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   ds = inject(DataService);
@@ -251,6 +432,7 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   private now = tickingClock();
 
   readonly limits = SPEAKER_LIMITS;
+  readonly year = environment.year;
 
   saving = signal(false);
   status = signal('');
@@ -305,17 +487,68 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
 
   private sessionForms = viewChild(SpeakerSessionsComponent);
 
+  savingAll = signal(false);
+
+  firstName = computed(() => this.original()?.name?.trim().split(/\s+/)[0] ?? '');
+
+  /** The speaker checklist, from what's saved. */
+  checklist = computed(() => {
+    const speaker = this.original();
+    if (!speaker) return undefined;
+    return speakerChecklist(speaker, this.ds.sessionsFor(speaker.$key, { unpublished: true }), {
+      showSchedule: this.ds.showSchedule(),
+      confirmations: this.ds.timeConfirmations(),
+      nameOf: (key) => this.ds.speaker(key)?.name,
+    });
+  });
+
   constructor() {
     warnOnPageUnload(this);
   }
 
   hasUnsavedChanges() {
+    return this.profileChanged() || !!this.sessionForms()?.hasUnsavedChanges();
+  }
+
+  private profileChanged() {
     const original = this.original();
     const current = this.speaker();
-    const profileChanged = this.bioLocked()
+    return this.bioLocked()
       ? formChanged({ ...original, bio: undefined }, { ...current, bio: undefined })
       : formChanged(original, current);
-    return profileChanged || !!this.sessionForms()?.hasUnsavedChanges();
+  }
+
+  /** Checklist item ids whose fields have changes that aren't saved yet. */
+  unsavedItems(): string[] {
+    const original = this.original() ?? {};
+    const current = this.speaker() ?? {};
+    const changed = (...fields: (keyof Speaker)[]) =>
+      fields.some((field) =>
+        formChanged({ [field]: original[field] }, { [field]: current[field] }),
+      );
+    const ids: string[] = [];
+    if (changed('imageUrl')) ids.push('photo');
+    if (changed('name')) ids.push('name');
+    if (!this.bioLocked() && changed('bio')) ids.push('bio');
+    if (changed('website', 'linkedin', 'twitter', 'bluesky', 'mastodon')) ids.push('links');
+    return [...ids, ...(this.sessionForms()?.unsavedItemIds() ?? [])];
+  }
+
+  /** Checklist item ids the speaker can no longer change, because their talk is over. */
+  lockedItems(): string[] {
+    return [...(this.bioLocked() ? ['bio'] : []), ...(this.sessionForms()?.lockedItemIds() ?? [])];
+  }
+
+  /** Saves the profile and every session with unsaved changes (the bar on phones). */
+  async saveAll() {
+    this.savingAll.set(true);
+    try {
+      const speaker = this.speaker();
+      if (speaker && this.profileChanged()) await this.save(speaker);
+      await this.sessionForms()?.saveAll();
+    } finally {
+      this.savingAll.set(false);
+    }
   }
 
   /**

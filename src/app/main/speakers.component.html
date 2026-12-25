@@ -15,10 +15,8 @@
       [total]="speakers().length"
       [published]="publishedCount()"
       [visible]="visibleSpeakers().length"
-      [view]="view()"
       [publication]="publication()"
       [inviteOpen]="showInvite()"
-      (viewChange)="view.set($event)"
       (publicationChange)="publication.set($event)"
       (addSpeaker)="addSpeaker()"
       (toggleInvite)="showInvite.set(!showInvite())"
@@ -68,172 +66,59 @@
       </p>
     }
   }
-  @if (auth.isAdmin() && view() === 'table') {
-    <p class="table-help">
-      Click a column heading to sort. Last updated times are in your local time zone.
-    </p>
-    @if (invites.error()) {
-      <p role="status">
-        Private links could not be loaded.
-        <button type="button" class="text-button" (click)="invites.reload()">Try again</button>
-      </p>
-    }
-    <p class="link-status" role="status">{{ linkStatus() }}</p>
-    <div class="speaker-table-scroll" role="region" aria-label="Speaker management" tabindex="0">
-      <table class="speaker-table">
-        <caption>
-          Speakers and their sessions
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col" [attr.aria-sort]="ariaSort('name')">
-              <button type="button" (click)="sortBy('name')">
-                Name<span aria-hidden="true">{{ sortIndicator('name') }}</span>
-              </button>
-            </th>
-            <th scope="col" [attr.aria-sort]="ariaSort('sessions')">
-              <button type="button" (click)="sortBy('sessions')">
-                Sessions<span aria-hidden="true">{{ sortIndicator('sessions') }}</span>
-              </button>
-            </th>
-            <th scope="col" [attr.aria-sort]="ariaSort('published')">
-              <button type="button" (click)="sortBy('published')">
-                Published<span aria-hidden="true">{{ sortIndicator('published') }}</span>
-              </button>
-            </th>
-            <th scope="col" [attr.aria-sort]="ariaSort('updatedAt')">
-              <button type="button" (click)="sortBy('updatedAt')">
-                Last updated<span aria-hidden="true">{{ sortIndicator('updatedAt') }}</span>
-              </button>
-            </th>
-            <th scope="col">Admin</th>
-            <th scope="col">Speaker edit link</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of rows(); track row.speaker.$key) {
-            <tr>
-              <th scope="row">
-                <a [routerLink]="['/speakers', row.speaker.$key, slugify(row.speaker.name)]">{{
-                  row.speaker.name || 'Unnamed speaker'
-                }}</a>
-              </th>
-              <td>
-                <ul class="speaker-sessions">
-                  @for (session of row.sessions; track session.$key) {
-                    <li>
-                      <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
-                        session.title || 'Untitled session'
-                      }}</a>
-                      @if (!session.published) {
-                        <span class="muted">(Unpublished)</span>
-                      }
-                    </li>
-                  } @empty {
-                    <li class="muted">No sessions</li>
+  <ul class="speaker-grid">
+    @for (speaker of visibleSpeakers(); track speaker.$key) {
+      @let link = ['/speakers', speaker.$key, slugify(speaker.name)];
+      <li class="speaker-tile" [class.unpublished]="!speaker.published">
+        <a class="tile-photo" [routerLink]="link" tabindex="-1" aria-hidden="true">
+          @if (speaker.imageUrl) {
+            <img [src]="speaker.imageUrl" alt="" loading="lazy" />
+          } @else {
+            <span class="tile-initials">{{ initials(speaker.name) }}</span>
+          }
+        </a>
+        <div class="tile-body">
+          @if (!speaker.published) {
+            <span class="speaker-badge">Not published</span>
+          }
+          <h2>
+            <a [routerLink]="link">{{ speaker.name || 'Unnamed speaker' }}</a>
+          </h2>
+          @if (speaker.company) {
+            <p class="tile-company">{{ speaker.company }}</p>
+          }
+          @if (talks().get(speaker.$key); as sessions) {
+            <ul class="tile-talks">
+              @for (session of sessions; track session.$key) {
+                <li>
+                  <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
+                    session.title || 'Untitled session'
+                  }}</a>
+                  @if (!session.published) {
+                    <span class="tile-unpublished">Unpublished</span>
                   }
-                </ul>
-              </td>
-              <td>{{ row.speaker.published ? 'Published' : 'Unpublished' }}</td>
-              <td>
-                @if (row.speaker.updatedAt) {
-                  <time
-                    [attr.datetime]="
-                      row.speaker.updatedAt | date: 'yyyy-MM-ddTHH:mm:ss.SSSZZZZZ' : '+0000'
-                    "
-                    >{{ row.speaker.updatedAt | date: 'medium' }}</time
-                  >
-                } @else {
-                  <span class="muted">Not recorded</span>
-                }
-              </td>
-              <td>
-                <a
-                  class="admin-edit"
-                  [routerLink]="['/admin/speakers', row.speaker.$key, 'edit']"
-                  [attr.aria-label]="'Edit ' + (row.speaker.name || 'speaker') + ' as admin'"
-                >
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="m13 3 4 4M3 17l1-5L13 3a2 2 0 0 1 4 4l-9 9-5 1Z" />
-                  </svg>
-                  Edit as admin
-                </a>
-              </td>
-              <td>
-                <app-speaker-edit-link
-                  [speakerKey]="row.speaker.$key"
-                  [name]="row.speaker.name || 'speaker'"
-                  [link]="row.invite ? inviteLink(row.invite.$key) : undefined"
-                  [copied]="!!row.invite && copiedInvite() === row.invite.$key"
-                  [loading]="invites.isLoading()"
-                  [failed]="!!invites.error()"
-                  (copyLink)="copyInvite(row.invite.$key, row.speaker.name || 'speaker')"
-                />
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6">No speakers match this filter.</td>
-            </tr>
+                </li>
+              }
+            </ul>
           }
-        </tbody>
-      </table>
-    </div>
-  } @else {
-    <ul class="speaker-grid">
-      @for (speaker of visibleSpeakers(); track speaker.$key) {
-        @let link = ['/speakers', speaker.$key, slugify(speaker.name)];
-        <li class="speaker-tile" [class.unpublished]="!speaker.published">
-          <a class="tile-photo" [routerLink]="link" tabindex="-1" aria-hidden="true">
-            @if (speaker.imageUrl) {
-              <img [src]="speaker.imageUrl" alt="" loading="lazy" />
-            } @else {
-              <span class="tile-initials">{{ initials(speaker.name) }}</span>
-            }
-          </a>
-          <div class="tile-body">
-            @if (!speaker.published) {
-              <span class="speaker-badge">Not published</span>
-            }
-            <h2>
-              <a [routerLink]="link">{{ speaker.name || 'Unnamed speaker' }}</a>
-            </h2>
-            @if (speaker.company) {
-              <p class="tile-company">{{ speaker.company }}</p>
-            }
-            @if (talks().get(speaker.$key); as sessions) {
-              <ul class="tile-talks">
-                @for (session of sessions; track session.$key) {
-                  <li>
-                    <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
-                      session.title || 'Untitled session'
-                    }}</a>
-                    @if (!session.published) {
-                      <span class="tile-unpublished">Unpublished</span>
-                    }
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-          @if (auth.isAdmin()) {
-            <a
-              class="tile-edit"
-              [routerLink]="['/admin/speakers', speaker.$key, 'edit']"
-              [attr.aria-label]="'Edit ' + (speaker.name || 'speaker')"
-              ><img src="/a/edit.svg" alt=""
-            /></a>
-          }
-        </li>
-      } @empty {
+        </div>
         @if (auth.isAdmin()) {
-          <li class="muted">No speakers match this filter.</li>
+          <a
+            class="tile-edit"
+            [routerLink]="['/admin/speakers', speaker.$key, 'edit']"
+            [attr.aria-label]="'Edit ' + (speaker.name || 'speaker')"
+            ><img src="/a/edit.svg" alt=""
+          /></a>
         }
+      </li>
+    } @empty {
+      @if (auth.isAdmin()) {
+        <li class="muted">No speakers match this filter.</li>
       }
-    </ul>
-    @if (!ds.showSchedule() && !auth.isAdmin()) {
-      <p class="speakers-more">More talks and the full schedule are coming soon.</p>
     }
+  </ul>
+  @if (!ds.showSchedule() && !auth.isAdmin()) {
+    <p class="speakers-more">More talks and the full schedule are coming soon.</p>
   }
   @if (auth.isAdmin()) {
     <div class="admin-actions">
@@ -290,27 +175,6 @@
   .invite-sent {
     word-break: break-all;
   }
-  .link-status:empty {
-    display: none;
-  }
-  .speaker-table-scroll {
-    overflow-x: auto;
-  }
-  .speaker-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-  }
-  .speaker-table th,
-  .speaker-table td {
-    padding: 14px 10px;
-    border-bottom: 1px solid var(--color-border);
-    vertical-align: top;
-  }
-  .speaker-table thead {
-    background: var(--color-surface);
-  }
-  .speaker-table thead button,
   .text-button {
     border: 0;
     background: none;
@@ -319,50 +183,7 @@
     cursor: pointer;
     padding: 0;
     text-align: left;
-  }
-  .speaker-table thead button {
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .speaker-table a,
-  .text-button {
     text-decoration: underline;
-  }
-  .speaker-table .admin-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 38px;
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 5px;
-    color: var(--color-text);
-    font-size: 13px;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .admin-edit svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-  }
-  .admin-edit:hover {
-    background: var(--color-surface);
-  }
-  .admin-edit:focus-visible {
-    outline: 2px solid var(--color-heading);
-    outline-offset: 3px;
-  }
-  .speaker-sessions {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    min-width: 180px;
-  }
-  .speaker-sessions li + li {
-    margin-top: 8px;
   }
   .muted {
     color: var(--color-text-muted);

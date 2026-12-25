@@ -17,6 +17,7 @@ import { DATABASE, listResource, objectResource } from '../realtime-data/firebas
 import { AuthService } from '../realtime-data/auth.service';
 import { createSpeakerPromoCode } from '../speaker-invite/invite-email';
 import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
+import { slotOf, TimeConfirmations } from '../speaker-invite/speaker-checklist';
 import type { EditLogEntry, EditLogPath } from './edit-log';
 import { formatMinnesotaTime, travelMinutes } from './event-data';
 import { withRenderedMarkdown } from './markdown';
@@ -289,6 +290,14 @@ export class DataService {
     this.speakers().filter((speaker) => speaker.published && speaker.name),
   );
 
+  /**
+   * Speakers' time confirmations, by session then speaker (see speaker-invite/speaker-checklist).
+   * Anyone can read them, like the schedule they describe; speakers confirm through the server.
+   */
+  timeConfirmations = objectResource<TimeConfirmations>(() => this.ref('timeConfirmations'), {
+    initialValue: {},
+  });
+
   /** Sessions marked Published in the admin, which are the public ones. */
   publishedSchedule = computed(() => this.schedule().filter((session) => session.published));
 
@@ -395,6 +404,33 @@ export class DataService {
       : this.schedule().find((session) => session.$key === key);
   }
 
+  /** For an organizer: confirms a speaker's time for a session, e.g. after they said so by email. */
+  async confirmTime(session: Session, speakerKey: string) {
+    await set(this.ref(`timeConfirmations/${session.$key}/${speakerKey}`), {
+      ...slotOf(session),
+      at: serverTimestamp(),
+      via: 'admin',
+    });
+    await this.recordTimeConfirmation(session, speakerKey);
+  }
+
+  /**
+   * Adds a time confirmation to the session's edit log, once it's saved. Whoever is signed in made
+   * it: an organizer, or someone with the speaker's link.
+   */
+  recordTimeConfirmation(session: Session, speakerKey: string) {
+    const name = this.speaker(speakerKey)?.name || 'Speaker';
+    const slot = `${formatMinnesotaTime(session.startTime)} in ${session.room}`;
+    return this.recordEdit(
+      'schedule',
+      session.$key,
+      'update',
+      session,
+      { timeConfirmed: `${name}: ${slot}` },
+      speakerKey,
+    );
+  }
+
   /**
    * Adds a change to a speaker or session to the edit log (see shared/edit-log.ts): what changed
    * between `before` and the fields written in `after` (none for a delete), and who is signed in.
@@ -409,7 +445,7 @@ export class DataService {
     key: string,
     action: EditLogEntry['action'],
     before: Speaker | Session | undefined,
-    after?: Partial<Speaker & Session>,
+    after?: Partial<Speaker & Session> & { timeConfirmed?: string },
     speaker?: string,
   ) {
     try {

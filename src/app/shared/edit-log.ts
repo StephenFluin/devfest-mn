@@ -152,4 +152,5 @@ export const EDIT_LOG_FIELDS: Record<string, string> = {
   track: 'Track',
   blocks: 'Length',
   notes: 'Last-minute note',
+  timeConfirmed: 'Time confirmed',
 };

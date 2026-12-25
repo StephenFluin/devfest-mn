@@ -3,25 +3,32 @@ import { FormsModule } from '@angular/forms';
 
 import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
+import { formatMinnesotaTime, sessionEnd } from '../shared/event-data';
 import { tickingClock } from '../shared/server-clock';
 import { MAX_SLIDES_URL, slidesUrl } from '../shared/slides';
 import { formChanged, mergeDraftList } from '../shared/unsaved-changes';
 import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
+import { ConfirmationState, SessionChecklist, SpeakerChecklist } from './speaker-checklist';
 
 /**
  * An invited speaker's sessions on their edit page. They can change each session's title,
- * description and slides link (the title and slides link lock 1 day after the talk concludes); when and where it is, its track and
- * who's presenting are shown but stay with the organizers. Saves go through the server, which
- * checks the invite and lock window (see /api/speaker-edit in server.ts).
+ * description and slides link (the title and slides link lock 1 day after the talk concludes), and
+ * confirm its time slot once the schedule is out; when and where it is, its track and who's
+ * presenting are shown but stay with the organizers. Saves and confirmations go through the server,
+ * which checks the invite and lock window (see /api/speaker-edit in server.ts).
  */
 @Component({
   selector: 'app-speaker-sessions',
   template: `
     @for (session of sessions(); track session.$key) {
-      <form class="session" (ngSubmit)="save(session)">
+      <form class="session card" (ngSubmit)="save(session)">
+        @if (sessions().length > 1) {
+          <h3>{{ session.title || 'Untitled talk' }}</h3>
+        }
         <label
-          >Session title
+          >Title
           <input
+            [id]="'field-title-' + session.$key"
             [name]="'title-' + session.$key"
             [(ngModel)]="session.title"
             [required]="!titleLocked(session)"
@@ -35,8 +42,12 @@ import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
           </p>
         }
         <label
-          >Description (Markdown)
+          >Description
+          <span class="label-note"
+            >What attendees will learn, in a paragraph or two. Markdown is fine.</span
+          >
           <textarea
+            [id]="'field-description-' + session.$key"
             [name]="'description-' + session.$key"
             [(ngModel)]="session.description"
             rows="8"
@@ -47,6 +58,7 @@ import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
           >Slides link
           <input
             type="url"
+            [id]="'field-slides-' + session.$key"
             [name]="'slides-' + session.$key"
             [(ngModel)]="session.slidesUrl"
             [disabled]="titleLocked(session)"
@@ -62,20 +74,69 @@ import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
             session's page. You can add or change it until a day after your talk.
           }
         </p>
+        @if (checklistFor(session); as group) {
+          @if (group.confirmationDue) {
+            <div
+              class="slot"
+              [class.confirmed]="group.confirmation === 'confirmed'"
+              [class.changed]="group.confirmation === 'changed'"
+              [id]="'field-time-' + session.$key"
+              tabindex="-1"
+            >
+              <p class="slot-label">Your time slot</p>
+              <p class="slot-when">{{ slotText(session) }}</p>
+              @switch (group.confirmation) {
+                @case ('confirmed') {
+                  <p class="slot-status">
+                    <strong>Confirmed.</strong> Thanks! If your time changes, this page will ask you
+                    to confirm again.
+                  </p>
+                }
+                @default {
+                  @if (group.confirmation === 'changed') {
+                    <p class="slot-status">
+                      <strong>Your time changed.</strong> Please confirm the new time.
+                    </p>
+                  }
+                  <p>
+                    I'll be in {{ session.room }} 10 minutes early to set up, and I'll finish by
+                    {{ endText(session) }}.
+                  </p>
+                  <button
+                    type="button"
+                    class="confirm"
+                    [disabled]="confirming() === session.$key"
+                    (click)="confirm(session)"
+                  >
+                    Confirm my time slot
+                  </button>
+                }
+              }
+              @if (confirmStatus()[session.$key]; as message) {
+                <p role="status" class="slot-message">{{ message }}</p>
+              }
+              @for (other of group.coPresenters; track other.key) {
+                <p class="co">{{ other.name }}: {{ coStatus[other.state] }}</p>
+              }
+            </div>
+          }
+        }
         <dl>
           @if (session.track && session.track !== 'all') {
             <dt>Track</dt>
             <dd>{{ session.track }}</dd>
           }
-          <dt>When and where</dt>
-          <dd>
-            @if (ds.showSchedule() && session.startTime) {
-              {{ ds.customDateFormatter(session.startTime) }}, {{ eventDate
-              }}{{ session.room ? ' in ' + session.room : '' }}
-            } @else {
-              We'll let you know once the schedule is published.
-            }
-          </dd>
+          @if (!checklistFor(session)?.confirmationDue) {
+            <dt>When and where</dt>
+            <dd>
+              @if (ds.showSchedule() && session.startTime) {
+                {{ ds.customDateFormatter(session.startTime) }}, {{ eventDate
+                }}{{ session.room ? ' in ' + session.room : '' }}
+              } @else {
+                We'll let you know once the schedule is published.
+              }
+            </dd>
+          }
           <dt>On the site</dt>
           <dd>
             {{ session.published ? 'Yes' : "Not yet. We'll publish it once we've reviewed it." }}
@@ -101,28 +162,104 @@ import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
     }
   `,
   styles: `
-    .session {
-      padding: 16px 0;
+    .card {
+      padding: 4px 20px 20px;
+      margin: 16px 0;
+      border: 1px solid var(--color-border-soft);
+      border-radius: 12px;
     }
-    .session + .session {
-      border-top: 1px solid var(--color-border-soft);
+    h3 {
+      margin: 16px 0 0;
+      font-size: 18px;
+    }
+    .slot {
+      margin: 8px 0 16px;
+      padding: 16px;
+      border-radius: 10px;
+      border-left: 4px solid #0066cc;
+      background: var(--color-surface);
+    }
+    .slot:focus-visible {
+      outline: 2px solid #0066cc;
+      outline-offset: 2px;
+    }
+    .slot.confirmed {
+      border-left-color: #188038;
+    }
+    .slot.changed {
+      border-left-color: #b06000;
+    }
+    .slot p {
+      margin: 0 0 8px;
+    }
+    .slot-label {
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+    }
+    .slot-when {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .slot .confirm {
+      margin: 4px 0 0;
+      min-height: 44px;
+      padding: 10px 20px;
+      font-size: 16px;
+    }
+    .co,
+    .slot-message {
+      font-size: 14px;
+      color: var(--color-text-muted);
+    }
+    .slot .co {
+      margin: 8px 0 0;
     }
     label {
       display: block;
       margin: 16px 0;
     }
+    label {
+      font-weight: bold;
+    }
     input,
     textarea {
       display: block;
       width: 100%;
+      min-height: 44px;
       box-sizing: border-box;
+      margin-top: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--color-border-soft);
+      border-radius: 6px;
+      background: var(--color-bg);
+      color: var(--color-text);
       font: inherit;
-      padding: 6px;
+      font-weight: normal;
+    }
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--color-heading);
+      outline-offset: 1px;
+    }
+    button[type='submit'] {
+      min-height: 44px;
+      padding: 10px 20px;
+      font-size: 16px;
     }
     input:disabled,
     textarea:disabled {
       opacity: 0.7;
       cursor: not-allowed;
+    }
+    .label-note {
+      display: block;
+      font-weight: normal;
+      font-size: 14px;
+      color: var(--color-text-muted);
     }
     .field-note {
       margin: -8px 0 16px;
@@ -145,6 +282,8 @@ export class SpeakerSessionsComponent {
   private now = tickingClock();
   readonly speakerKey = input.required<string>();
   readonly token = input.required<string>();
+  /** The speaker's checklist, for each session's time confirmation. */
+  readonly checklist = input<SpeakerChecklist>();
 
   readonly limits = SESSION_LIMITS;
   readonly eventDate = environment.eventDateDisplay;
@@ -152,6 +291,14 @@ export class SpeakerSessionsComponent {
 
   saving = signal<string | undefined>(undefined);
   status = signal<Record<string, string>>({});
+  confirming = signal<string | undefined>(undefined);
+  confirmStatus = signal<Record<string, string>>({});
+
+  readonly coStatus: Record<ConfirmationState, string> = {
+    confirmed: 'confirmed',
+    changed: 'needs to confirm the new time',
+    missing: "hasn't confirmed yet",
+  };
 
   private originals = computed(() => this.ds.sessionsFor(this.speakerKey(), { unpublished: true }));
 
@@ -170,13 +317,99 @@ export class SpeakerSessionsComponent {
   }
 
   hasUnsavedChanges() {
-    const originals = this.originals();
-    return this.sessions().some((session, index) => {
-      const original = originals[index];
-      if (!this.titleLocked(session)) return formChanged(original, session);
-      const unlocked = { title: undefined, slidesUrl: undefined };
-      return formChanged({ ...original, ...unlocked }, { ...session, ...unlocked });
-    });
+    return this.sessions().some((session) => this.sessionChanged(session));
+  }
+
+  private original(session: Session) {
+    return this.originals().find((original) => original.$key === session.$key);
+  }
+
+  private sessionChanged(session: Session) {
+    const original = this.original(session);
+    if (!this.titleLocked(session)) return formChanged(original, session);
+    const unlocked = { title: undefined, slidesUrl: undefined };
+    return formChanged({ ...original, ...unlocked }, { ...session, ...unlocked });
+  }
+
+  /** Checklist item ids whose fields have changes that aren't saved yet. */
+  unsavedItemIds(): string[] {
+    const ids: string[] = [];
+    for (const session of this.sessions()) {
+      const original = this.original(session) ?? {};
+      const changed = (field: keyof Session) =>
+        formChanged({ [field]: original[field] }, { [field]: session[field] });
+      const locked = this.titleLocked(session);
+      if (!locked && changed('title')) ids.push(`title-${session.$key}`);
+      if (changed('description')) ids.push(`description-${session.$key}`);
+      if (!locked && changed('slidesUrl')) ids.push(`slides-${session.$key}`);
+    }
+    return ids;
+  }
+
+  /** Checklist item ids for title and slides links that are locked now the talk is over. */
+  lockedItemIds(): string[] {
+    return this.sessions()
+      .filter((session) => this.titleLocked(session))
+      .flatMap((session) => [`title-${session.$key}`, `slides-${session.$key}`]);
+  }
+
+  /** Saves every session with unsaved changes. */
+  async saveAll() {
+    for (const session of this.sessions().filter((item) => this.sessionChanged(item))) {
+      await this.save(session);
+    }
+  }
+
+  checklistFor(session: Session): SessionChecklist | undefined {
+    return this.checklist()?.sessions.find((group) => group.session.$key === session.$key);
+  }
+
+  /** The saved session, whose time and room are what a confirmation is for. */
+  private saved(session: Session) {
+    return this.original(session) ?? session;
+  }
+
+  private end(session: Session) {
+    const saved = this.saved(session);
+    return sessionEnd(saved, this.ds.publishedSchedule(), this.ds.travelMinutes());
+  }
+
+  /** e.g. "Saturday, December 5th · 10 AM–10:50 AM · Room A". */
+  slotText(session: Session) {
+    const saved = this.saved(session);
+    const end = this.end(session);
+    const time = formatMinnesotaTime(saved.startTime) + (end ? `–${formatMinnesotaTime(end)}` : '');
+    return `${this.eventDate} · ${time} · ${saved.room}`;
+  }
+
+  endText(session: Session) {
+    const end = this.end(session);
+    return end ? formatMinnesotaTime(end) : 'the end of my slot';
+  }
+
+  async confirm(session: Session) {
+    const saved = this.saved(session);
+    this.confirming.set(session.$key);
+    this.confirmStatus.update((status) => ({ ...status, [session.$key]: '' }));
+    try {
+      const response = await fetch(
+        `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}/confirm-time`,
+        { method: 'POST' },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error ?? `Confirming failed (${response.status})`);
+      }
+      void this.ds.recordTimeConfirmation(saved, this.speakerKey());
+    } catch (err) {
+      console.error('Unable to confirm time', err);
+      this.confirmStatus.update((status) => ({
+        ...status,
+        [session.$key]: `Sorry, confirming failed: ${err.message}`,
+      }));
+    } finally {
+      this.confirming.set(undefined);
+    }
   }
 
   /** The other speakers' names, if the session has any. */

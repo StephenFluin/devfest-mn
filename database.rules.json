@@ -143,6 +143,21 @@
           ".validate": "newData.hasChildren(['token', 'speaker']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{20,}$/) && root.child($year+'/speakerInvites/'+newData.child('token').val()+'/speaker').val() === newData.child('speaker').val()"
         }
       },
+      "timeConfirmations": {
+        ".read": true,
+        "$session_id": {
+          "$speaker_id": {
+            ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
+            ".validate": "newData.hasChildren(['startTime', 'room', 'blocks', 'at', 'via'])",
+            "startTime": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "room": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "blocks": { ".validate": "newData.isNumber()" },
+            "at": { ".validate": "newData.val() === now" },
+            "via": { ".validate": "newData.val() === 'admin'" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
       "editLog": {
         ".read": "root.child('admin/'+auth.uid).exists()",
         ".indexOn": "key",

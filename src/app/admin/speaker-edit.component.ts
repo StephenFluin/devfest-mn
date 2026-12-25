@@ -3,13 +3,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TextFieldModule } from '@angular/cdk/text-field';
 
-import { DataService, Speaker, SpeakerInvite } from '../shared/data.service';
+import { DataService, Session, Speaker, SpeakerInvite } from '../shared/data.service';
 import { EditHistoryComponent } from './edit-history.component';
 import { UploaderComponent } from './sffb/uploader.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -26,6 +26,9 @@ import {
 } from '../shared/unsaved-changes';
 import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import { CopyButtonComponent } from './copy-button.component';
+import { SpeakerChecklistComponent } from '../speaker-invite/speaker-checklist.component';
+import { speakerChecklist } from '../speaker-invite/speaker-checklist';
+import { SPEAKER_PLANNING_PATH } from './speaker-planning.component';
 
 @Component({
   templateUrl: './speaker-edit.component.html',
@@ -78,6 +81,9 @@ import { CopyButtonComponent } from './copy-button.component';
     .link-row a {
       overflow-wrap: anywhere;
     }
+    .checklist-card {
+      margin-bottom: var(--admin-gap);
+    }
   `,
   imports: [
     CopyButtonComponent,
@@ -93,6 +99,7 @@ import { CopyButtonComponent } from './copy-button.component';
     SpeakerKitComponent,
     MatSelectModule,
     EditHistoryComponent,
+    SpeakerChecklistComponent,
   ],
 })
 export class SpeakerEditComponent implements UnsavedChangesForm {
@@ -103,6 +110,47 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
   slugify = slugify;
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
+
+  /** Where Back, Cancel, save and delete go: speaker planning if opened from there, else /speakers. */
+  readonly back =
+    (inject(Location).getState() as { returnTo?: string } | null)?.returnTo ===
+    SPEAKER_PLANNING_PATH
+      ? { path: SPEAKER_PLANNING_PATH, label: 'Back to speaker planning' }
+      : { path: '/speakers', label: 'Back to speakers' };
+
+  /** The speaker's checklist, from what's saved, as the speaker sees it. */
+  checklist = computed(() => {
+    const speaker = this.original();
+    if (!speaker?.$key) return undefined;
+    return speakerChecklist(speaker, this.ds.sessionsFor(speaker.$key, { unpublished: true }), {
+      showSchedule: this.ds.showSchedule(),
+      confirmations: this.ds.timeConfirmations(),
+      nameOf: (key) => this.ds.speaker(key)?.name,
+    });
+  });
+
+  confirmingTime = signal<string | undefined>(undefined);
+
+  /** This speaker's time confirmation state for a session, if one is due. */
+  timeState(session: Session) {
+    const group = this.checklist()?.sessions.find((item) => item.session.$key === session.$key);
+    return group?.confirmationDue ? group.confirmation : undefined;
+  }
+
+  /** For a speaker who confirmed some other way, such as by email. */
+  async confirmTime(session: Session, speakerKey: string) {
+    this.confirmingTime.set(session.$key);
+    this.sessionStatus.set('');
+    try {
+      await this.ds.confirmTime(session, speakerKey);
+      this.sessionStatus.set(`Marked the time for "${session.title || 'Untitled'}" as confirmed.`);
+    } catch (error) {
+      console.error('Error confirming time', error);
+      this.sessionStatus.set(`Couldn't mark it confirmed: ${error.message ?? error}`);
+    } finally {
+      this.confirmingTime.set(undefined);
+    }
+  }
 
   sessionStatus = signal('');
   creatingSession = signal(false);
@@ -285,7 +333,7 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
         await this.ds.ensureSpeakerPromoCode(speaker.$key ?? saved.key);
       }
       this.finished = true;
-      await this.router.navigate(['/', 'speakers']);
+      await this.router.navigateByUrl(this.back.path);
     } catch (err) {
       console.error('Error saving speaker', err);
       this.saveError.set(`Couldn't save the speaker: ${err.message ?? err}`);
@@ -306,7 +354,7 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     try {
       await this.ds.delete('speakers', speaker);
       this.finished = true;
-      await this.router.navigate(['/', 'speakers']);
+      await this.router.navigateByUrl(this.back.path);
     } catch (err) {
       console.error('Error deleting speaker', err);
       this.saveError.set(`Couldn't delete the speaker: ${err.message ?? err}`);
