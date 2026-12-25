@@ -231,6 +231,32 @@ const isLink = (value: string) =>
         </mat-slide-toggle>
       </section>
 
+      <section class="card setting" aria-labelledby="provider-heading">
+        <div>
+          <h3 id="provider-heading">Sell tickets with</h3>
+          @if (ds.sellsWithStripe()) {
+            <p>
+              <strong>The site's own checkout, paid through Stripe.</strong> Buyers pick tickets on
+              the site, pay on Stripe's page, and get their tickets by email from the site. Orders
+              land in the burndown and Campaigns by themselves.
+            </p>
+          } @else {
+            <p>
+              <strong>Eventbrite.</strong> The site shows Eventbrite's checkout, and Eventbrite
+              sends the tickets.
+            </p>
+          }
+          <p class="muted">
+            Switch to Stripe only once the server has its Stripe keys and a test order has gone
+            through (see "Selling tickets with Stripe" in the README). Until then checkout answers
+            that ticket sales are not set up.
+          </p>
+        </div>
+        <mat-slide-toggle [checked]="ds.sellsWithStripe()" (change)="setProvider($event)">
+          Use Stripe
+        </mat-slide-toggle>
+      </section>
+
       <section class="card setting" aria-labelledby="travel-heading">
         <div>
           <h3 id="travel-heading">Travel time</h3>
@@ -357,6 +383,15 @@ export class SiteSettingsComponent {
   ) {
     // Back to what's saved, since the switch has already moved.
     await this.save(key, change.checked, () => (change.source.checked = saved()));
+  }
+
+  /** Switches who takes ticket orders, for everyone, right away. */
+  async setProvider(change: MatSlideToggleChange) {
+    await this.save(
+      'ticketProvider',
+      change.checked ? 'stripe' : 'eventbrite',
+      () => (change.source.checked = this.ds.sellsWithStripe()),
+    );
   }
 
   /** Saves the travel time once the field is left, if it's a whole number of minutes in range. */

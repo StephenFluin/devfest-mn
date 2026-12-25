@@ -14,4 +14,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Server },
   { path: 'tickets', renderMode: RenderMode.Client },
+  // Asks the server for the buyer's order, which only makes sense in their browser.
+  { path: 'tickets/thanks', renderMode: RenderMode.Client },
 ];

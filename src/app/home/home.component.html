@@ -42,7 +42,9 @@
           <a routerLink="/speaker-cfp" class="cta all-caps">Submit a Session</a>
         }
         @if (ticketsOnSale()) {
-          <a href="#tickets" class="cta all-caps">Get Tickets</a>
+          <a href="#tickets" class="cta all-caps" (click)="noteTicketClick('home-hero')"
+            >Get Tickets</a
+          >
         }
         @if (speakers().length) {
           <a routerLink="/speakers" class="cta cta-outline all-caps">See the Speakers</a>
@@ -215,7 +217,9 @@
         </ul>
         @if (ticketsOnSale()) {
           <div class="cta-block">
-            <a href="#tickets" class="cta all-caps">Get Your Ticket</a>
+            <a href="#tickets" class="cta all-caps" (click)="noteTicketClick('home-speakers')"
+              >Get Your Ticket</a
+            >
           </div>
         }
       </div>
@@ -362,7 +366,11 @@
       <div>
         <h2>Tickets</h2>
         @defer (on viewport) {
-          <app-ticket-embed></app-ticket-embed>
+          @if (ds.sellsWithStripe()) {
+            <app-ticket-checkout form="home" />
+          } @else {
+            <app-ticket-embed></app-ticket-embed>
+          }
         } @placeholder {
           <p>Loading tickets...</p>
         }

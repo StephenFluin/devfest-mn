@@ -25,6 +25,10 @@
       ".read": "root.child('admin/'+auth.uid).exists()",
       ".write": "root.child('admin/'+auth.uid).exists()"
     },
+    "orders": {
+      ".read": "root.child('admin/'+auth.uid).exists()",
+      ".write": false
+    },
     "analytics": {
       ".read": "root.child('admin/'+auth.uid).exists()",
       ".write": false
@@ -96,6 +100,9 @@
         "showSchedule": { ".validate": "newData.isBoolean()" },
         "showSponsor": { ".validate": "newData.isBoolean()" },
         "showRegister": { ".validate": "newData.isBoolean()" },
+        "ticketProvider": {
+          ".validate": "newData.val() === 'eventbrite' || newData.val() === 'stripe'"
+        },
         "travelMinutes": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
         },
