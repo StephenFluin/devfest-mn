@@ -103,8 +103,19 @@ The site is an Angular app with server-side rendering. Data such as sessions, sp
 the Firebase Realtime Database, and speaker photos live in Firebase Storage.
 
 It's served by **Firebase App Hosting** (backend `devfestmn-2026-webapp`, configured in `firebase.json` and
-`apphosting.yaml`). Every merge to `main` triggers a new App Hosting rollout to https://devfest.mn, so there's
-no manual deploy step for the website.
+`apphosting.yaml`), which rolls out a branch by itself when it changes, so there's no manual deploy step for
+the website.
+
+Each year has its own branch once its event is over, as each year has its own Firebase project:
+
+- **`2026`** is the DevFestMN 2026 site, live at https://devfest.mn. The `devfestmn-2026-webapp` backend
+  deploys from this branch, so a fix to the live site is a PR into `2026`. The tag `2026-final` marks the site
+  as it was when the branch was cut.
+- **`main`** is the 2027 site. It deploys nowhere until the 2027 Firebase project and its App Hosting backend
+  exist (see "Yearly updates"), so merging to `main` does not change the live site.
+
+Which branch a backend deploys is a setting in App Hosting (Firebase console → App Hosting → the backend →
+Settings → Deployment), not in this repository.
 
 Database and Storage security rules (`database.rules.json` and `storage.rules`) aren't deployed by App
 Hosting. To change them, sign in and deploy just the rules. The Firebase CLI is a project dependency, so run it
@@ -215,6 +226,73 @@ current year into that file and load it into the new project:
 ```bash
 npx firebase database:update /burndown data/burndown-history.json --project <new-project>
 ```
+
+## Selling tickets with Stripe
+
+The site can sell tickets itself in place of Eventbrite's widget. "Sell tickets with" on the admin Site
+settings page switches between the two, for everyone, right away; it stays on Eventbrite until someone
+switches it.
+
+How an order goes:
+
+1. The buyer picks tickets in the form on `/tickets` or the home page. Ticket types and prices are
+   `ticketTypes` in `src/environments/environment.ts`, including early prices that end on a set day.
+2. The server (`src/stripe-routes.ts`) works out today's prices and creates a
+   [Stripe Checkout](https://docs.stripe.com/payments/checkout) session. The buyer pays on Stripe's page, so
+   card details never touch this site. Stripe's page also asks "How did you hear about DevFestMN?" from a
+   fixed list, and takes promo codes.
+3. Stripe tells the server the order is paid, through the webhook `/api/stripe/webhook`. The server keeps the
+   order at `orders/<year>/<Stripe session id>` (admins can read it, only the server can write it), and emails
+   the buyer one check-in code and QR code link per ticket.
+4. Stripe sends the buyer back to `/tickets/thanks`, which shows the same tickets.
+
+Every order records where it came from, which Eventbrite orders mostly didn't:
+
+- `source`: the campaign's code when the buyer arrived through a `/go/` link or UTM tags in the past 30 days,
+  otherwise `ref-<site that linked here>`, otherwise `direct`. The burndown and Campaigns pages count Stripe
+  orders by this, with no "Update from Eventbrite" step.
+- `attribution`: the UTM tags, referring site, landing page, and visit id (so the order shows in the UTM
+  funnel), plus where on the site checkout started. `form` is `home` or `tickets`, and `via` is `header` (the
+  header's Tickets button), `home-hero` or `home-speakers` (the home page's buttons), the path of the page
+  whose link they followed, `landed`, or `scrolled`.
+- `heard`: their answer to "How did you hear about DevFestMN?".
+
+### Setting it up
+
+1. In Stripe, create a webhook endpoint for `https://devfest.mn/api/stripe/webhook` with the events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+2. Store the secret key and the endpoint's signing secret, then uncomment the Stripe entries in
+   `apphosting.yaml`:
+
+   ```bash
+   npx firebase apphosting:secrets:set stripeSecretKey
+   ```
+
+   ```bash
+   npx firebase apphosting:secrets:set stripeWebhookSecret
+   ```
+
+3. Deploy the database rules, which add `orders` and the `ticketProvider` setting
+   (`npx firebase deploy --only database`).
+4. Start with Stripe's test keys (`sk_test_…`), switch Site settings to Stripe, and buy a ticket with the
+   test card `4242 4242 4242 4242`. Test orders are kept with `live: false` and left out of the burndown.
+   Then swap in the live keys.
+
+Promo codes are Stripe promotion codes (Stripe dashboard → Product catalog → Coupons). A campaign link's
+`promo` is applied by itself when Stripe has a code of that name. The "Create promo code" button on the
+Campaigns page still creates the code in Eventbrite only.
+
+Sales tax is not added unless `STRIPE_AUTOMATIC_TAX=true` is set, which needs
+[Stripe Tax](https://docs.stripe.com/tax) set up on the account and a Minnesota registration. Eventbrite
+collected tax on every 2026 ticket, so settle this before selling.
+
+Not built yet: a check-in page for the door (the codes are on each order under `tickets`), comp tickets for
+speakers and volunteers, and refunds from the admin pages (refund in the Stripe dashboard).
+
+To try it locally, put `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and
+`STRIPE_RETURN_BASE=http://localhost:4200` in `.env`, and forward webhooks with the Stripe CLI
+(`stripe listen --forward-to localhost:4200/api/stripe/webhook`). Remember that the local app uses the live
+database.
 
 ## UTM funnel
 

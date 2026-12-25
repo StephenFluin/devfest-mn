@@ -99,12 +99,23 @@ export const HEARD_OPTIONS = [
   { value: 'other', label: 'Somewhere else' },
 ] as const;
 
-const ATTRIBUTION_FIELDS = [...CAMPAIGN_FIELDS, 'aff', 'promo', 'referrer', 'landing'] as const;
+const ATTRIBUTION_FIELDS = [
+  ...CAMPAIGN_FIELDS,
+  'aff',
+  'promo',
+  'referrer',
+  'landing',
+  'form',
+  'via',
+] as const;
 export type Attribution = Partial<Record<(typeof ATTRIBUTION_FIELDS)[number] | 'sid', string>>;
 
 /**
  * Where the buyer came from, as the browser reports it: the campaign remembered for 30 days, the
- * site that linked here, and the visit's id so the order joins the UTM funnel. Anything unexpected
+ * site that linked here, the visit's id so the order joins the UTM funnel, and where on the site
+ * they started checkout: `form` is the page whose ticket form they used ("home" or "tickets"), and
+ * `via` is what took them to it ("header" for the header's Tickets button, the path of the page
+ * whose link they followed, such as "/speakers/ada", or "landed" when the visit began there). Anything unexpected
  * is dropped; values are capped because they go into Stripe metadata (500 characters a value).
  */
 export function cleanAttribution(input: unknown): Attribution {
@@ -273,6 +284,9 @@ export interface TicketOrder {
   attribution: Attribution;
   /** False for an order made with Stripe test keys. */
   live: boolean;
+  /** When the server saved the order, and when it emailed the tickets, in ms. */
+  savedAt?: number;
+  emailed?: number;
 }
 
 /** Whether Stripe has the money (or the order was free), so tickets can be issued. */

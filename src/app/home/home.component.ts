@@ -7,6 +7,8 @@ import { RouterLink } from '@angular/router';
 import { ADirective } from '../a.directive';
 
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
+import { TicketCheckoutComponent } from '../tickets/ticket-checkout.component';
+import { noteTicketClick } from '../tickets/checkout-origin';
 import { OurMeta } from '../our-meta.service';
 import { cfpCountdown, cfpState } from '../shared/cfp-deadline';
 import { dayOf } from '../shared/day-of';
@@ -21,7 +23,14 @@ import { conferenceEvent, personRef } from '../shared/event-data';
 
 @Component({
   templateUrl: './home.component.html',
-  imports: [RouterLink, ADirective, TicketEmbedComponent, DatePipe, VenueComponent],
+  imports: [
+    RouterLink,
+    ADirective,
+    TicketEmbedComponent,
+    TicketCheckoutComponent,
+    DatePipe,
+    VenueComponent,
+  ],
   styles: `
     .hero-title {
       margin: 0;
@@ -87,6 +96,7 @@ export class HomeComponent {
   ticketsOnSale = ticketsOnSale();
   slugify = slugify;
   ds = inject(DataService);
+  noteTicketClick = noteTicketClick;
 
   private visibleSponsors = listResource<Sponsor>(
     () => query(this.ds.ref('sponsors'), orderByChild('visible'), equalTo(true)),

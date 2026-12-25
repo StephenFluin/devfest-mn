@@ -14,6 +14,12 @@ export const MainRoutes: Routes = [
     data: { title: 'Tickets' },
   },
   {
+    path: 'tickets/thanks',
+    loadComponent: () =>
+      import('./tickets/ticket-thanks.component').then((m) => m.TicketThanksComponent),
+    data: { title: 'Your tickets' },
+  },
+  {
     path: 'refunds',
     loadComponent: () => import('./refunds/refunds.component').then((m) => m.RefundsComponent),
     data: { title: 'Refunds' },

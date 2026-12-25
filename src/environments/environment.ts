@@ -1,3 +1,5 @@
+import type { TicketType } from '../app/shared/ticketing';
+
 /**
  * Settings fixed at build time. Changing one takes a deploy.
  *
@@ -40,6 +42,26 @@ export const environment = {
     appId: '1:126057052732:web:dce9551e4bb4ae60c1e139',
   },
   eventbriteEventId: '1996529152440',
+  /**
+   * Tickets the site sells itself through Stripe, while Site settings says to sell with Stripe
+   * (see src/app/shared/ticketing.ts). Prices are in cents, before tax. For an early price, list it
+   * first with the last day it applies: { until: '2027-09-30', cents: 3500 }, { cents: 5000 }.
+   */
+  ticketTypes: [
+    {
+      id: 'general',
+      name: 'General Admission',
+      description: 'Every talk and workshop, and lunch.',
+      prices: [{ cents: 5000 }],
+    },
+    {
+      id: 'student',
+      name: 'Student Admission',
+      description: 'For current students. Every talk and workshop, and lunch.',
+      prices: [{ cents: 2000 }],
+      asksSchool: true,
+    },
+  ] as TicketType[],
   /**
    * Ad platform conversion tags, fired when a ticket order completes so paid campaigns learn which
    * clicks sold tickets. Leave empty until there's a campaign to measure.
