@@ -31,8 +31,7 @@ import { speakerPageUrl } from './invite-email';
         @if (speaker.promoCode) {
           <p>
             Your audience gets {{ percentOff }}% off tickets with your code,
-            <strong>{{ speaker.promoCode }}</strong
-            >. Your link applies it automatically.
+            <strong>{{ speaker.promoCode }}</strong>. Your link applies it automatically.
           </p>
         }
         <app-share-buttons [options]="options()" label="Share your session" />
