@@ -51,7 +51,8 @@
               "allowedHosts": [
                 "devfest.mn",
                 "www.devfest.mn",
-                "devfestmn-2026-webapp--devfestmn-2026.us-central1.hosted.app",
+                "2027.devfest.mn",
+                "devfestmn-2027-webapp--devfestmn-2027.us-central1.hosted.app",
                 "localhost"
               ]
             }

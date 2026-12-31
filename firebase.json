@@ -6,7 +6,7 @@
     "rules": "storage.rules"
   },
   "apphosting": {
-    "backendId": "devfestmn-2026-webapp",
+    "backendId": "devfestmn-2027-webapp",
     "rootDir": "/",
     "ignore": [
       "node_modules",

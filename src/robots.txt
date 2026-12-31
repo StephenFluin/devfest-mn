@@ -2,6 +2,6 @@ User-agent: *
 Disallow: /admin
 Disallow: /speaker-edit
 
-Sitemap: https://devfest.mn/sitemap.xml
+Sitemap: https://2027.devfest.mn/sitemap.xml
 
-# The event as Markdown for AI assistants: https://devfest.mn/llms.txt
+# The event as Markdown for AI assistants: https://2027.devfest.mn/llms.txt
