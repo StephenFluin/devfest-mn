@@ -142,7 +142,7 @@ export function provideDeferredCrashlytics(): EnvironmentProviders {
         window.addEventListener('unhandledrejection', onUnhandledRejection);
 
         const reporter = new DeferredErrorReporter(async () => {
-          const [{ breadcrumbs, getCrashlytics, recordError }, { provideCrashlytics }] =
+          const [{ all, breadcrumbs, getCrashlytics, recordError }, { provideCrashlytics }] =
             await Promise.all([
               import('firebase/crashlytics'),
               import('firebase/crashlytics/angular'),
@@ -150,7 +150,7 @@ export function provideDeferredCrashlytics(): EnvironmentProviders {
           if (destroyed) return null;
           // Hand global error listening over to Crashlytics before initializing it.
           removeEarlyListeners();
-          const options = { features: [breadcrumbs()] };
+          const options = { features: [breadcrumbs({ capture: all() })] };
           const crashlytics = getCrashlytics(app, options);
           // Run provideCrashlytics in a child environment injector to wire route tracking
           // (parameterized paths like /speakers/:id/:slug) without replacing the root ErrorHandler.

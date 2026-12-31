@@ -110,8 +110,8 @@ interface Deleting {
         @if (isDeleting('role', role.$key)) {
           <div class="notice warn" role="alert">
             <p>
-              Delete <strong>{{ role.name }}</strong
-              >, its {{ plural(data.shiftsOf(role.$key).length, 'shift') }}, and
+              Delete <strong>{{ role.name }}</strong>, its
+              {{ plural(data.shiftsOf(role.$key).length, 'shift') }}, and
               {{ plural(roleFilled(role.$key), 'sign-up') }}?
               @if (roleFilled(role.$key)) {
                 Copy their emails first if you need to tell them.

@@ -9,6 +9,7 @@ import { DataService, Settings } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
 import { cfpState } from '../shared/cfp-deadline';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
+import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 /** Settings saved as text: dates (YYYY-MM-DD) and links. */
 type TextSetting = 'cfpOpens' | 'cfpCloses' | 'cfpLink' | 'volunteerLink' | 'surveyLink';
@@ -21,10 +22,10 @@ const isLink = (value: string) =>
   value.length <= MAX_LINK_LENGTH && /^https?:\/\/[^ ]+$/.test(value);
 
 /**
- * The site-wide settings admins change without a deploy: the call for speakers, volunteer sign-ups,
- * announcing the schedule, taking down the Sponsor link for the day of the event, ticket sales, the
- * travel time between back-to-back talks, and the attendee survey. Also where non-admins land, to
- * be told they aren't one yet.
+ * The site-wide settings admins change without a deploy: the call for speakers, volunteer sign-ups
+ * (here, or on another site), announcing the schedule, taking down the Sponsor link for the day of
+ * the event, ticket sales, the travel time between back-to-back talks, and the attendee survey.
+ * Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -110,18 +111,23 @@ const isLink = (value: string) =>
         </div>
       </section>
 
-      <section class="card setting" aria-labelledby="volunteer-heading">
+      <section class="card setting" aria-labelledby="volunteer-link-heading">
         <div>
-          <h3 id="volunteer-heading">Volunteer sign-ups</h3>
-          @if (ds.volunteerLink()) {
+          <h3 id="volunteer-link-heading">Volunteer sign-ups on another site</h3>
+          @if (!ds.volunteerLink()) {
+            <p><strong>Not used.</strong> There's no link to a sign-up page on another site.</p>
+          } @else if (volunteerSignUpsOpen()) {
+            <p>
+              <strong>Not showing.</strong> Sign-ups are open on this site, so its pages link to
+              <a routerLink="/volunteer">/volunteer</a> instead.
+            </p>
+          } @else {
             <p>
               <strong>Open.</strong> The home page, the tickets page and the call for speakers page
               link to the sign-up page.
             </p>
-          } @else {
-            <p><strong>Not open yet.</strong> The site says volunteer sign-ups are coming soon.</p>
           }
-          <p class="muted">Clear the link to close sign-ups.</p>
+          <p class="muted">Clear the link to stop using it.</p>
         </div>
         <mat-form-field class="link" subscriptSizing="dynamic">
           <mat-label>Sign-up page</mat-label>
@@ -228,6 +234,39 @@ const isLink = (value: string) =>
           (change)="set('showRegister', $event, ds.showRegister)"
         >
           Sell tickets
+        </mat-slide-toggle>
+      </section>
+
+      <section class="card setting" aria-labelledby="volunteer-heading">
+        <div>
+          <h3 id="volunteer-heading">Volunteer sign-ups</h3>
+          @if (!ds.volunteerSignUpsSwitch()) {
+            <p>
+              <strong>Closed.</strong> <a routerLink="/volunteer">/volunteer</a> says sign-ups
+              aren't open yet, and the site doesn't link to it.
+            </p>
+          } @else if (volunteerSignUpsOpen()) {
+            <p>
+              <strong>Open.</strong> The home page, ticket page and call for speakers link to
+              <a routerLink="/volunteer">/volunteer</a>, where anyone signed in with Google can take
+              a shift.
+            </p>
+          } @else {
+            <p>
+              <strong>The event is over.</strong> Sign-ups closed by themselves after the event day,
+              whatever this switch says.
+            </p>
+          }
+          <p class="muted">
+            Add the roles and shifts on <a routerLink="/admin/volunteers">Volunteers</a> first. Each
+            shift stops taking sign-ups when it starts, and volunteers can cancel until then.
+          </p>
+        </div>
+        <mat-slide-toggle
+          [checked]="ds.volunteerSignUpsSwitch()"
+          (change)="set('volunteerSignUpsOpen', $event, ds.volunteerSignUpsSwitch)"
+        >
+          Open volunteer sign-ups
         </mat-slide-toggle>
       </section>
 
@@ -358,6 +397,7 @@ export class SiteSettingsComponent {
   auth = inject(AuthService);
   ds = inject(DataService);
   ticketsOnSale = ticketsOnSale();
+  volunteerSignUpsOpen = volunteerSignUpsOpen();
 
   /** Published sessions the schedule can't place yet: no start time, or no room unless it's for everyone. */
   unplaced = computed(
@@ -377,7 +417,7 @@ export class SiteSettingsComponent {
 
   /** Saves a switch for everyone right away; `saved` is what the site has now. */
   async set(
-    key: 'showSchedule' | 'showSponsor' | 'showRegister',
+    key: 'showSchedule' | 'showSponsor' | 'showRegister' | 'volunteerSignUpsOpen',
     change: MatSlideToggleChange,
     saved: () => boolean,
   ) {

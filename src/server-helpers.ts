@@ -34,16 +34,21 @@ export function bearerToken(req: Request): string | undefined {
 export type DatabaseFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 /**
- * Database access as the signed-in admin: their ID token is passed through to the REST API, so the
- * database rules decide what they may read and write. The REST API only accepts ID tokens as
+ * Database access as the signed-in person: their ID token is passed through to the REST API, so
+ * the database rules decide what they may read and write. The REST API only accepts ID tokens as
  * ?auth=, not in a header; the request goes straight to Firebase over HTTPS and isn't logged here.
  */
 export function userDatabase(idToken: string): DatabaseFetch {
-  return (path, init) =>
-    fetch(
-      `${environment.firebaseConfig.databaseURL}/${path}.json?auth=${encodeURIComponent(idToken)}`,
+  const auth = `auth=${encodeURIComponent(idToken)}`;
+  return (path, init) => {
+    const emulator = emulatorUrl(path);
+    return fetch(
+      emulator
+        ? `${emulator}&${auth}`
+        : `${environment.firebaseConfig.databaseURL}/${path}.json?${auth}`,
       init,
     );
+  };
 }
 
 /** Only admins can read /admin, so reading it doubles as the permission check. */

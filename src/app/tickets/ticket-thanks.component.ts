@@ -26,8 +26,7 @@ interface PaidOrder {
           You paid {{ dollars(order.totalCents) }}.
           @if (order.email) {
             We've emailed {{ order.tickets.length === 1 ? 'your ticket' : 'your tickets' }} to
-            <strong>{{ order.email }}</strong
-            >.
+            <strong>{{ order.email }}</strong>.
           }
           Show a code at registration, on your phone or printed.
         </p>
@@ -53,8 +52,7 @@ interface PaidOrder {
         <h2>We couldn't load your order</h2>
         <p>
           {{ error() }} If you paid, your tickets are on their way by email. Anything wrong? Write
-          to <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a
-          >.
+          to <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a>.
         </p>
       } @else {
         <h2>Finding your tickets…</h2>

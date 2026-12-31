@@ -27,8 +27,8 @@ const mapsSearch = (query: string) =>
     </a>
     <div class="callout">Venue</div>
     <p>
-      <a [href]="environment.venueMapUrl" target="_blank">{{ environment.venueName }}</a
-      >, {{ environment.venueAddress }}, at the corner of 11th Street South and Harmon Place in
+      <a [href]="environment.venueMapUrl" target="_blank">{{ environment.venueName }}</a>,
+      {{ environment.venueAddress }}, at the corner of 11th Street South and Harmon Place in
       downtown Minneapolis.
     </p>
     <div class="callout">Parking</div>

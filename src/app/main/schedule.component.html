@@ -73,8 +73,7 @@
         @for (session of offSchedule(); track session.$key) {
           <li>
             <span class="session">
-              <strong>{{ session.title || 'Untitled' }}</strong
-              ><br />
+              <strong>{{ session.title || 'Untitled' }}</strong><br />
               <span class="muted"
                 >{{ session.published ? 'Published' : 'Unpublished' }} ·
                 {{ speakerNames(session) || 'No speakers' }} · {{ slot(session) }}</span

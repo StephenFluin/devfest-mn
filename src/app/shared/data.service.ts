@@ -131,6 +131,11 @@ export interface Settings {
   /** Whether the site sells tickets (see DataService.showRegister). On unless set to false. */
   showRegister?: boolean;
   /**
+   * Whether Volunteers can sign up at /volunteer (see volunteerSignUpsOpenAt). Off unless set to
+   * true, and closed after the event day either way.
+   */
+  volunteerSignUpsOpen?: boolean;
+  /**
    * Who takes ticket orders: Eventbrite's embedded checkout, or the site's own checkout through
    * Stripe (see DataService.ticketProvider). Eventbrite unless set to 'stripe'.
    */
@@ -222,6 +227,13 @@ export class DataService {
    * stop by themselves after the event day (see ticketsOnSale). On while it's unset or can't be read.
    */
   showRegister = computed(() => this.settings().showRegister !== false);
+
+  /**
+   * Whether the admins have opened volunteer sign-ups from Site settings. They also close by
+   * themselves after the event day (see volunteerSignUpsOpen).
+   * Off while it's unset or can't be read.
+   */
+  volunteerSignUpsSwitch = computed(() => this.settings().volunteerSignUpsOpen === true);
 
   /** Whether tickets are sold by the site through Stripe, not by Eventbrite's widget. */
   sellsWithStripe = computed(() => this.settings().ticketProvider === 'stripe');
