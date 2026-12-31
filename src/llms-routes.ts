@@ -9,7 +9,7 @@ import {
   sessionMarkdown,
   speakerMarkdown,
 } from './app/shared/llms';
-import { publicDatabase, readJson } from './server-helpers';
+import { publicDatabase, publishedItems, readJson } from './server-helpers';
 
 /**
  * The site as Markdown, for AI assistants and other tools that read text rather than pages (see
@@ -25,8 +25,8 @@ export function addLlmsRoutes(app: Express) {
     if (!cached || Date.now() - cached.at > 60_000) {
       const year = `devfest${environment.year}`;
       const value = Promise.all([
-        readJson<Record<string, Session> | null>(publicDatabase(`${year}/schedule`)),
-        readJson<Record<string, Speaker> | null>(publicDatabase(`${year}/speakers`)),
+        publishedItems<Session>(`${year}/schedule`),
+        publishedItems<Speaker>(`${year}/speakers`),
         readJson<Settings | null>(publicDatabase(`${year}/settings`)),
       ])
         .then(([schedule, speakers, settings]) => liveContent(schedule, speakers, settings))

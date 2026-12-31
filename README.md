@@ -88,8 +88,10 @@ browser tests.
   `centralUtcOffset`, and `withOffset` for session start times, since older sessions were saved without a
   time zone.
 - **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
-  ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
-  views.
+  ones. The database rules enforce it: a public read of either list must ask for only published ones, as
+  `DataService` and `publishedItems()` on the server do. Speaker links get their unpublished data from the
+  server. In components, public pages read `publishedSchedule()`, while `schedule()` includes unpublished
+  sessions for admin views.
 - **Where settings live.** What's fixed for the year (Firebase config, venue, Eventbrite event)
   is in `src/environments/environment.ts`, whose top comment says why each stays there (see
   [Yearly updates](#yearly-updates)). What admins change during the year (the event date, the call for speakers, ticket
@@ -465,8 +467,8 @@ Sessions have the same **Published** checkbox (in the session editor). Unpublish
 schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`; admins still see them on
 `/schedule` and `/sessions`, marked **Not published**, so they can lay out the day before announcing it. A
 session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
-unpublished. The flag only hides sessions on the site: like unpublished speakers, they can still be read from the
-database, so don't put anything secret in them.
+unpublished. The database rules keep unpublished sessions and speakers to admins, and to anyone holding the speaker's
+link.
 
 ### Markdown for AI assistants (llms.txt)
 
@@ -586,23 +588,41 @@ cleared is left out of that average rather than counted as zero.
 
 Set a close date on Site settings (`/admin/settings`) to open the call for speakers. While it's open, people
 submit sessions at `/speaker-cfp/submit`. It takes a Google sign-in, so they can come back to change or withdraw
-what they sent until submissions close, and still read it afterwards. One person can have up to 5 sessions in at once.
+what they sent until submissions close, and still read it afterwards. One person can have up to 5 sessions in at once, each with
+up to 2 co-speakers. Nobody can see anyone else's.
 
-Open **Proposals** at `/admin/proposals` to decide on them:
+**Proposals** in the admin has three steps. Admins recommend, then one of them decides, then someone sends the emails:
 
-- **Accept** adds an unpublished speaker and an unpublished session, filled in from the proposal, and a private
-  speaker link. A person's later proposals go to the same speaker, and so do those of someone you'd already
-  invited at that email. Then open the speaker to email their invite.
-- **Decline** only marks it. **Move back to undecided** undoes that.
-- Neither tells the submitter anything. **Copy emails** copies the addresses of everyone shown, to paste into Bcc.
-- Edits a submitter makes after you accept stay on the proposal. They don't change the speaker or session.
-- A proposal its submitter withdrew stays under **Withdrawn**, with a link to its session if it had been accepted.
+1. **My review** (`/admin/proposals`): each admin marks proposals **Recommend accept**, **Maybe**, or **Recommend
+   reject**, with an optional comment, and drags the first two groups into their own ranking. It shows only your
+   own opinions, and decides nothing.
+2. **Results** (`/admin/proposals/results`, or **View results**): everyone's reviews together, strongest first (by
+   recommendations, then rankings). Here an admin makes the final decision:
+   - **Accept** adds an unpublished speaker and session, copied from the proposal, and a private speaker link. A
+     person's later proposals go to the same speaker, and so do those of someone already invited at that email.
+     Co-speakers each get their own speaker and link.
+   - **Waitlist** and **Reject** only record the decision.
+   - Until the email goes out, a decision can change. Taking back an acceptance deletes the session it made, and
+     the speakers it made if nothing else uses them.
+3. **Send decisions** (`/admin/proposals/send`): read the exact emails, then send them. Each person gets one email
+   about all their proposals, so it waits until every one of theirs is decided. After that the decision stays,
+   except that a waitlisted proposal can still be accepted or rejected, which sends a second email. If sending
+   fails partway, sending again skips anyone who already got theirs.
 
-Submissions go through the server (`src/proposal-routes.ts`), which checks that the call for speakers is open and
-saves with its own service account. So with `npm start` locally, submitting fails unless
-`FIREBASE_DATABASE_EMULATOR_HOST` points at the Realtime Database emulator. The data lives at
-`devfest<year>/proposals`, which only admins and each submitter (their own) can read, and
-`devfest<year>/proposalDecisions`, which only admins can. This needs the database rules deployed (see
+Accepted speakers answer **Yes, I'll be there** or **I can't make it** on their speaker link. Results shows the answers,
+and the team is emailed when someone can't make it.
+
+- The proposal as it was when decided is kept with the decision. Later edits don't change it, or the session.
+- Submitters see **Accepted**, **Waitlisted**, or **Not selected** on `/speaker-cfp/submit` only once they've been emailed.
+- They can withdraw until they've been told a final answer, even after submissions close.
+- Admins can't review or decide on proposals they'd be a speaker on, and the page hides those reviews from them.
+  They could still read them in the database.
+
+Submissions go through the server (`src/proposal-routes.ts`), and so do decisions and their emails
+(`src/decision-routes.ts`), which save with its own service account. So with `npm start` locally, they fail unless
+`FIREBASE_DATABASE_EMULATOR_HOST` points at the Realtime Database emulator. The data lives under `devfest<year>`:
+`proposals` (admins and each submitter, their own), and `proposalReviews`, `proposalDecisions`, and
+`speakerResponses` (admins only). This needs the database rules deployed (see
 [How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
 ### Managing volunteers

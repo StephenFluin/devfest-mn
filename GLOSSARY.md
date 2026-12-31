@@ -38,8 +38,21 @@ _Avoid_: Application, paper, talk (until it's accepted)
 A person who has sent at least one Proposal. They become a speaker only once an Admin accepts one.
 _Avoid_: Applicant, speaker
 
+**Co-speaker**:
+Someone a Submitter named as giving the session with them. They get their own speaker link if it's accepted.
+
+**Review**:
+One Admin's opinion of a Proposal: recommend accept, maybe, or recommend reject, with an optional comment and, for
+the first two, a rank. It decides nothing.
+_Avoid_: Vote, score, "propose" (a Proposal is what a Submitter sends)
+
+**Results**:
+Every Admin's Reviews together, where one of them makes the Decision.
+
 **Decision**:
-What an Admin chose for a Proposal: accepted or declined. Submitters can't see it on the site.
+The final answer to a Proposal: accepted, waitlisted, or rejected. The Submitter sees it once they've been emailed, with
+rejected shown as "Not selected".
+_Avoid_: Maybe (that's a Review), declined (that's a speaker who can't make it)
 
 ## Speakers
 

@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   ref,
   query,
@@ -112,6 +112,35 @@ export interface SpeakerInvite {
   kitEmailedAt?: number;
 }
 
+/** A speaker's answer to an accepted Proposal, at speakerResponses/<session>/<speaker>. */
+export interface SpeakerResponse {
+  /** `waiting` until they answer. */
+  status: 'waiting' | 'confirmed' | 'declined';
+  /** Server time (ms) they were emailed the acceptance. Until then their speaker link hides it. */
+  notifiedAt?: number;
+  respondedAt?: number;
+}
+
+/** What /api/speaker-edit/<token> answers (see DataService.speakerLink). */
+export interface SpeakerLinkData {
+  /** The link's speaker, and just the names of the people they present with. */
+  speakers: Speaker[];
+  sessions: Session[];
+  /** By session, for sessions that came from an accepted Proposal. */
+  responses: Record<string, SpeakerResponse['status']>;
+}
+
+/** Adds a speaker link's items to the live ones, keeping whichever copy was saved last. */
+function withLinked<T extends { $key?: string; updatedAt?: number }>(live: T[], linked: T[] = []) {
+  if (!linked.length) return live;
+  const newer = linked.filter((item) => {
+    const same = live.find((other) => other.$key === item.$key);
+    return !same || (item.updatedAt ?? 0) > (same.updatedAt ?? 0);
+  });
+  const keys = new Set(newer.map((item) => item.$key));
+  return [...live.filter((item) => !keys.has(item.$key)), ...newer];
+}
+
 export interface Feedback {
   $key?: string;
   speaker: number;
@@ -168,17 +197,48 @@ export class DataService {
   private auth = inject(AuthService);
   private year = environment.year;
 
-  speakers = listResource<Speaker>(
-    () => query(this.ref('speakers'), orderByChild('name')),
-    '$key',
-    { transferKey: `speakers-${this.year}`, localStorageKey: `speakerCache${this.year}` },
-  );
+  /** Every speaker for admins; only published ones for everyone else (see readable). */
+  speakers = listResource<Speaker>(() => this.readable('speakers', 'name'), '$key', {
+    transferKey: `speakers-${this.year}`,
+    localStorageKey: `speakerCache${this.year}`,
+    sortBy: 'name',
+  });
 
-  schedule = listResource<Session>(
-    () => query(this.ref('schedule'), orderByChild('title')),
-    '$key',
-    { transferKey: `schedule-${this.year}`, localStorageKey: `sessionsCache${this.year}` },
-  );
+  /** Every session for admins; only published ones for everyone else (see readable). */
+  schedule = listResource<Session>(() => this.readable('schedule', 'title'), '$key', {
+    transferKey: `schedule-${this.year}`,
+    localStorageKey: `sessionsCache${this.year}`,
+    sortBy: 'title',
+  });
+
+  /**
+   * The speakers or sessions this visitor may read. The database rules only let admins read
+   * unpublished ones, and refuse anyone else a list that isn't limited to published ones. Nothing is
+   * asked for until it's known whether the visitor is an admin.
+   */
+  private readable(path: 'speakers' | 'schedule', order: string) {
+    if (!this.auth.adminKnown()) return undefined;
+    return this.auth.isAdmin()
+      ? query(this.ref(path), orderByChild(order))
+      : query(this.ref(path), orderByChild('published'), equalTo(true));
+  }
+
+  /**
+   * What the speaker link being used opens: its speaker and their sessions, published or not. It
+   * comes from the server, because the database rules can't tell who holds a speaker link.
+   */
+  speakerLink = signal<SpeakerLinkData | undefined>(undefined);
+
+  /** Reads speakerLink again, e.g. after a save. */
+  async loadSpeakerLink(token: string) {
+    const response = await fetch(`/api/speaker-edit/${encodeURIComponent(token)}`);
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error ?? `Loading failed (${response.status})`);
+    this.speakerLink.set(result);
+  }
+
+  /** The sessions this visitor may read, with the speaker link's. */
+  allSessions = computed(() => withLinked(this.schedule(), this.speakerLink()?.sessions));
 
   private savedRooms = listResource<Room>(
     () => query(this.ref('rooms'), orderByChild('order')),
@@ -337,7 +397,12 @@ export class DataService {
   /** Sessions marked Published in the admin, which are the public ones. */
   publishedSchedule = computed(() => this.schedule().filter((session) => session.published));
 
-  private speakerMap = computed(() => new Map(this.speakers().map((s) => [s.$key, s])));
+  private speakerMap = computed(
+    () =>
+      new Map(
+        withLinked(this.speakers(), this.speakerLink()?.speakers).map((s) => [s.$key, s] as const),
+      ),
+  );
 
   speaker(key: string): Speaker | undefined {
     return this.speakerMap().get(key);
@@ -349,7 +414,7 @@ export class DataService {
    */
   sessionsFor(speakerKey: string | undefined, { unpublished = false } = {}): Session[] {
     if (!speakerKey) return [];
-    return (unpublished ? this.schedule() : this.publishedSchedule()).filter((session) =>
+    return (unpublished ? this.allSessions() : this.publishedSchedule()).filter((session) =>
       Object.values(session.speakers ?? {}).includes(speakerKey),
     );
   }
@@ -437,7 +502,7 @@ export class DataService {
   private stored(path: EditLogPath, key: string): (Speaker & Session) | undefined {
     return path === 'speakers'
       ? this.speaker(key)
-      : this.schedule().find((session) => session.$key === key);
+      : this.allSessions().find((session) => session.$key === key);
   }
 
   /** For an organizer: confirms a speaker's time for a session, e.g. after they said so by email. */

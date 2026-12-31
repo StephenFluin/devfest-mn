@@ -6,6 +6,8 @@ export interface Email {
   subject: string;
   text: string;
   replyTo?: string;
+  /** Sending twice with the same key within a day delivers one email. */
+  idempotencyKey?: string;
 }
 
 /**
@@ -23,12 +25,13 @@ class ResendMailer implements Mailer {
     private from: string,
   ) {}
 
-  async send({ to, cc, subject, text, replyTo }: Email) {
+  async send({ to, cc, subject, text, replyTo, idempotencyKey }: Email) {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json',
+        ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }),
       },
       body: JSON.stringify({
         from: this.from,

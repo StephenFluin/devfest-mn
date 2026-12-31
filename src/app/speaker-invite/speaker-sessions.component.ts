@@ -313,7 +313,7 @@ export class SpeakerSessionsComponent {
 
   /** True starting 1 day after the session concludes, when the speaker can no longer change its title. */
   titleLocked(session: Session): boolean {
-    return isSessionTitleLocked(session, this.ds.schedule(), this.now());
+    return isSessionTitleLocked(session, this.ds.allSessions(), this.now());
   }
 
   hasUnsavedChanges() {
@@ -456,6 +456,8 @@ export class SpeakerSessionsComponent {
       // Sync trimmed values onto the working copy so it matches the saved record when RTDB echoes.
       Object.assign(session, payload);
       if (slides) session.slidesUrl = slides.url ?? undefined;
+      // The save is done either way; this only brings the page in step with it.
+      await this.ds.loadSpeakerLink(this.token()).catch(() => {});
       this.setStatus(session, 'Saved. Thanks!');
       // The server made the change; the edit log entry comes from here, where it's known who's
       // signed in. Trimmed like the server trims them, so stray spaces aren't logged as a change.

@@ -17,8 +17,12 @@ import { DataService } from '../shared/data.service';
 import {
   checkSubmission,
   formatLabel,
+  coSpeakersOf,
+  type CoSpeaker,
+  MAX_CO_SPEAKERS,
   MAX_PROPOSALS,
-  Proposal,
+  type OwnProposal,
+  PUBLIC_STATUS,
   PROPOSAL_FORMATS,
   PROPOSAL_LIMITS,
   ProposalDetails,
@@ -30,6 +34,7 @@ import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/uns
 type Draft = SubmitterDetails & ProposalDetails;
 
 const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk' };
+const NO_ONE: CoSpeaker = { name: '', email: '', bio: '' };
 
 /**
  * /speaker-cfp/submit: where people submit sessions to the call for speakers. It takes a Google
@@ -42,8 +47,8 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
       <h2>Submit a session</h2>
       @if (cfp() === 'open') {
         <p>
-          Tell us about the session you'd like to give at DevFestMN {{ year }}. You can change or
-          withdraw it until submissions close on
+          Tell us about the session you'd like to give at DevFestMN {{ year }}. You can change it
+          until submissions close on
           <strong>{{ ds.cfpCloses() | date: 'MMMM d' }} at 11:59pm Central</strong
           >{{ countdown() ? ' (' + countdown() + ')' : '' }}. What we're looking for is on the
           <a routerLink="/speaker-cfp">call for speakers page</a>.
@@ -105,8 +110,16 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
                       {{ formatLabel(proposal.format) }} · Submitted
                       {{ proposal.submittedAt | date: 'MMMM d' }}
                     </span>
+                    @if (proposal.status !== 'submitted') {
+                      <span
+                        ><strong>{{ statuses[proposal.status] }}.</strong>
+                        @if (proposal.status === 'accepted') {
+                          Use the link in our email to confirm and fill in your speaker profile.
+                        }
+                      </span>
+                    }
                   </div>
-                  @if (cfp() === 'open') {
+                  @if (proposal.status === 'submitted' || proposal.status === 'waitlisted') {
                     <div class="actions">
                       @if (withdrawing() === proposal.$key) {
                         <button
@@ -123,14 +136,16 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
                       } @else if (editing() === proposal.$key) {
                         <span class="muted">Editing below</span>
                       } @else {
-                        <button
-                          type="button"
-                          class="link"
-                          [disabled]="busy() || editing() !== null"
-                          (click)="edit(proposal)"
-                        >
-                          Edit
-                        </button>
+                        @if (cfp() === 'open' && proposal.status === 'submitted') {
+                          <button
+                            type="button"
+                            class="link"
+                            [disabled]="busy() || editing() !== null"
+                            (click)="edit(proposal)"
+                          >
+                            Edit
+                          </button>
+                        }
                         <button
                           type="button"
                           class="link"
@@ -141,7 +156,8 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
                         </button>
                       }
                     </div>
-                  } @else {
+                  }
+                  @if (cfp() !== 'open' || proposal.status !== 'submitted') {
                     <p class="abstract">{{ proposal.abstract }}</p>
                   }
                 </li>
@@ -208,6 +224,52 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
                 (input)="set('notes', $event)"
               ></textarea>
             </label>
+
+            <h3>Co-speakers</h3>
+            <p class="muted">
+              Anyone giving this session with you. If it's accepted, we'll email them their own link
+              to confirm and fill in their profile, so check with them first.
+            </p>
+            @for (person of draft().coSpeakers ?? []; track $index) {
+              <fieldset>
+                <legend>Co-speaker {{ $index + 1 }}</legend>
+                <label>
+                  Name
+                  <input
+                    [name]="'co-name-' + $index"
+                    autocomplete="off"
+                    [maxLength]="limits.name"
+                    [value]="person.name"
+                    (input)="setCoSpeaker($index, 'name', $event)"
+                  />
+                </label>
+                <label>
+                  Email
+                  <input
+                    [name]="'co-email-' + $index"
+                    type="email"
+                    autocomplete="off"
+                    maxlength="254"
+                    [value]="person.email"
+                    (input)="setCoSpeaker($index, 'email', $event)"
+                  />
+                </label>
+                <label>
+                  Bio <span class="muted">(optional)</span>
+                  <textarea
+                    [name]="'co-bio-' + $index"
+                    rows="3"
+                    [maxLength]="limits.bio"
+                    [value]="person.bio ?? ''"
+                    (input)="setCoSpeaker($index, 'bio', $event)"
+                  ></textarea>
+                </label>
+                <button type="button" class="link" (click)="removeCoSpeaker($index)">Remove</button>
+              </fieldset>
+            }
+            @if ((draft().coSpeakers ?? []).length < maxCoSpeakers) {
+              <button type="button" class="link" (click)="addCoSpeaker()">Add a co-speaker</button>
+            }
 
             <h3>About you</h3>
             @if (state.proposals.length) {
@@ -387,6 +449,12 @@ const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk
     .hint {
       display: block;
     }
+    fieldset {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
     input,
     select,
     textarea {
@@ -422,6 +490,8 @@ export class ProposalFormComponent implements UnsavedChangesForm {
   readonly limits = PROPOSAL_LIMITS;
   readonly formats = PROPOSAL_FORMATS;
   readonly max = MAX_PROPOSALS;
+  readonly maxCoSpeakers = MAX_CO_SPEAKERS;
+  readonly statuses = PUBLIC_STATUS;
   readonly formatLabel = formatLabel;
 
   cfp = cfpState();
@@ -473,6 +543,27 @@ export class ProposalFormComponent implements UnsavedChangesForm {
     this.draft.update((draft) => ({ ...draft, [field]: value }));
   }
 
+  addCoSpeaker() {
+    this.setCoSpeakers([...(this.draft().coSpeakers ?? []), NO_ONE]);
+  }
+
+  removeCoSpeaker(index: number) {
+    this.setCoSpeakers(this.draft().coSpeakers.filter((_, i) => i !== index));
+  }
+
+  setCoSpeaker(index: number, field: keyof CoSpeaker, event: Event) {
+    const { value } = event.target as HTMLInputElement;
+    this.setCoSpeakers(
+      this.draft().coSpeakers.map((person, i) =>
+        i === index ? { ...person, [field]: value } : person,
+      ),
+    );
+  }
+
+  private setCoSpeakers(coSpeakers: CoSpeaker[]) {
+    this.draft.update((draft) => ({ ...draft, coSpeakers }));
+  }
+
   startNew() {
     this.open('new', {
       ...EMPTY,
@@ -481,7 +572,7 @@ export class ProposalFormComponent implements UnsavedChangesForm {
     });
   }
 
-  edit(proposal: Proposal) {
+  edit(proposal: OwnProposal) {
     const { title, abstract, format, notes } = proposal;
     this.open(proposal.$key, {
       ...EMPTY,
@@ -490,6 +581,7 @@ export class ProposalFormComponent implements UnsavedChangesForm {
       abstract,
       format,
       notes,
+      coSpeakers: coSpeakersOf(proposal),
     });
   }
 
@@ -520,7 +612,7 @@ export class ProposalFormComponent implements UnsavedChangesForm {
 
   async save() {
     if (this.busy()) return;
-    const checked = checkSubmission(this.draft());
+    const checked = checkSubmission(this.draft(), this.auth.email());
     if ('error' in checked) {
       this.error.set(checked.error);
       return;
@@ -539,7 +631,7 @@ export class ProposalFormComponent implements UnsavedChangesForm {
     }
   }
 
-  async withdraw(proposal: Proposal) {
+  async withdraw(proposal: OwnProposal) {
     if (await this.send('DELETE', `/api/proposals/${proposal.$key}`)) {
       this.withdrawing.set(null);
       this.message.set(`"${proposal.title}" is withdrawn.`);
@@ -560,7 +652,7 @@ export class ProposalFormComponent implements UnsavedChangesForm {
       // Someone else may have signed in meanwhile.
       if (email !== this.signedInAs()) return;
       this.state.set(result);
-      if (!result.proposals.length) this.startNew();
+      if (!result.proposals.length && this.cfp() === 'open') this.startNew();
     } catch (error) {
       console.error('Unable to load submissions', error);
       if (email === this.signedInAs()) this.loadError.set("Couldn't load your submissions.");

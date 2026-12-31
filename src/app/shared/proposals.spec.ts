@@ -1,4 +1,12 @@
 import {
+  canChangeDecision,
+  compareResults,
+  isOwnProposal,
+  publicStatus,
+  rankAt,
+  reviewResults,
+  tally,
+  type Review,
   checkSubmission,
   PROPOSAL_LIMITS,
   proposalRows,
@@ -111,5 +119,98 @@ describe('proposalRows', () => {
       ['first', 'accepted'],
     ]);
     expect(rows[1].speaker).toBe('s1');
+  });
+});
+
+describe('co-speakers', () => {
+  const check = (coSpeakers: unknown) =>
+    checkSubmission({ ...form, coSpeakers }, 'Ada@example.com');
+  const grace = { name: 'Grace', email: 'grace@example.com' };
+
+  it('keeps complete ones, trimmed', () => {
+    expect(check([{ ...grace, name: ' Grace ', bio: '', admin: true }])).toMatchObject({
+      proposal: { coSpeakers: [grace] },
+    });
+    expect(check([])).not.toHaveProperty('proposal.coSpeakers');
+  });
+
+  it('refuses incomplete, repeated, too many, and the submitter', () => {
+    for (const list of [
+      [{ name: 'Grace', email: 'grace' }],
+      [{ name: '', email: 'grace@example.com' }],
+      [grace, { ...grace, email: 'GRACE@example.com' }],
+      [grace, { ...grace, email: 'b@example.com' }, { ...grace, email: 'c@example.com' }],
+      [{ name: 'Ada', email: 'ada@example.com' }],
+      'grace',
+    ]) {
+      expect(check(list)).toHaveProperty('error');
+    }
+  });
+});
+
+describe('reviews', () => {
+  const review = (recommendation: Review['recommendation'], by: string, rank?: number): Review => ({
+    submitter: 's',
+    recommendation,
+    by,
+    rank,
+  });
+
+  it('puts a dragged proposal between its new neighbors', () => {
+    expect(rankAt([], 0)).toBe(1);
+    expect(rankAt([3, 4], 0)).toBeLessThan(3);
+    expect(rankAt([3, 4], 1)).toBe(3.5);
+    expect(rankAt([3, 4], 2)).toBeGreaterThan(4);
+  });
+
+  it('numbers accepts and maybes separately for each admin, and not rejects', () => {
+    const results = reviewResults({
+      a: { x: review('accept', 'a', 5), y: review('accept', 'a', 2), z: review('maybe', 'a', 9) },
+      b: { x: review('reject', 'b') },
+    });
+    expect(results['x']).toMatchObject([{ place: 2, outOf: 2 }, { recommendation: 'reject' }]);
+    expect(results['x'][1].place).toBeUndefined();
+    expect(results['y'][0].place).toBe(1);
+    expect(results['z'][0]).toMatchObject({ place: 1, outOf: 1 });
+    expect(tally(results['x'])).toBe('1 recommend accept · 1 recommend reject');
+  });
+
+  it('sorts by recommendations, then rankings, with unreviewed last', () => {
+    const results = reviewResults({
+      a: { p: review('accept', 'a', 2), q: review('accept', 'a', 1), r: review('reject', 'a') },
+    });
+    const order = ['none', 'r', 'p', 'q'].sort((x, y) => compareResults(results[x], results[y]));
+    expect(order).toEqual(['q', 'p', 'r', 'none']);
+  });
+
+  it("knows an admin's own proposals, including as a co-speaker", () => {
+    const proposal = {
+      title: 't',
+      abstract: 'a',
+      format: 'talk' as const,
+      coSpeakers: [{ name: 'G', email: 'G@example.com' }],
+    };
+    expect(isOwnProposal('ada@example.com', 'Ada@example.com', proposal)).toBe(true);
+    expect(isOwnProposal('g@example.com', 'ada@example.com', proposal)).toBe(true);
+    expect(isOwnProposal('other@example.com', 'ada@example.com', proposal)).toBe(false);
+    expect(isOwnProposal(null, 'ada@example.com', proposal)).toBe(false);
+  });
+});
+
+describe('decisions', () => {
+  it('shows submitters nothing until they have been emailed', () => {
+    expect(publicStatus(undefined)).toBe('submitted');
+    expect(publicStatus({ decision: 'rejected' })).toBe('submitted');
+    expect(publicStatus({ decision: 'rejected', emailedAt: 1 })).toBe('notSelected');
+    expect(publicStatus({ decision: 'accepted', waitlistEmailedAt: 1 })).toBe('waitlisted');
+  });
+
+  it('can change until emailing starts, or from the waitlist', () => {
+    expect(canChangeDecision({ decision: 'accepted' })).toBe(true);
+    expect(canChangeDecision({ decision: 'accepted', emailStartedAt: 1 })).toBe(false);
+    expect(canChangeDecision({ decision: 'waitlisted', emailStartedAt: 1 })).toBe(false);
+    expect(canChangeDecision({ decision: 'waitlisted', emailStartedAt: 1, emailedAt: 2 })).toBe(
+      true,
+    );
   });
 });

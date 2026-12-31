@@ -18,6 +18,20 @@ export type ProposalFormat = (typeof PROPOSAL_FORMATS)[number]['value'];
 export const formatLabel = (format: string) =>
   PROPOSAL_FORMATS.find((item) => item.value === format)?.label ?? format;
 
+/** Someone who would give the session with the submitter. They get their own speaker link. */
+export interface CoSpeaker {
+  name: string;
+  email: string;
+  bio?: string;
+}
+
+/** Up to three people can give a session together. */
+export const MAX_CO_SPEAKERS = 2;
+
+/** A Proposal's co-speakers; Firebase may return the list as an object. */
+export const coSpeakersOf = (proposal: { coSpeakers?: CoSpeaker[] }): CoSpeaker[] =>
+  Object.values(proposal.coSpeakers ?? {});
+
 /** What someone writes about the session they want to give. */
 export interface ProposalDetails {
   title: string;
@@ -25,6 +39,7 @@ export interface ProposalDetails {
   format: ProposalFormat;
   /** For the organizers only: links to past talks, equipment, anything else. */
   notes?: string;
+  coSpeakers?: CoSpeaker[];
 }
 
 /** What someone writes about themselves, shared by all their Proposals. */
@@ -51,13 +66,29 @@ export interface Submitter extends SubmitterDetails {
   talks?: Record<string, Proposal>;
 }
 
-/** What an Admin decided about one Proposal. Submitters can't read these. */
+/** What an Admin can decide about a Proposal. */
+export type Outcome = 'accepted' | 'waitlisted' | 'rejected';
+
+/** The final Decision about one Proposal. Submitters can't read these; the server writes them. */
 export interface Decision {
-  decision: 'accepted' | 'declined';
-  /** The session made from it, once accepted. */
-  session?: string;
+  decision: Outcome;
   at?: number;
   by?: string;
+  /** The Proposal and its submitter as they were when it was decided, which later edits don't touch. */
+  snapshot?: ProposalDetails & { submitter: SubmitterDetails & { email: string } };
+  /** The session made from it, once accepted. */
+  session?: string;
+  /** The keys of everyone giving it, once accepted: the submitter first. */
+  speakers?: string[];
+  /** Which of those were made by accepting it, rather than already being speakers. */
+  madeSpeakers?: string[];
+  /** Server time (ms) its email started sending. From then on the Decision stays. */
+  emailStartedAt?: number;
+  /** Server time (ms) the submitter was emailed about it. */
+  emailedAt?: number;
+  emailedBy?: string;
+  /** When they were told it's on the waitlist, if this Decision followed that. */
+  waitlistEmailedAt?: number;
 }
 
 /** proposalDecisions/<submitter key> */
@@ -65,7 +96,149 @@ export interface SubmitterDecisions {
   /** The speaker made from this person, once a Proposal of theirs was accepted. */
   speaker?: string;
   talks?: Record<string, Decision>;
+  /** How far an email that failed partway got, so a retry skips who already has it. */
+  partialEmail?: { version: string; sent: number } | null;
 }
+
+/** Whether a Decision can still change: until its email goes out, or any time from the waitlist. */
+export const canChangeDecision = (decision: Decision | undefined) =>
+  !decision ||
+  (decision.decision === 'waitlisted'
+    ? !decision.emailStartedAt || !!decision.emailedAt
+    : !decision.emailStartedAt);
+
+/** What one Admin thinks of a Proposal. It changes nothing by itself. */
+export type Recommendation = 'accept' | 'maybe' | 'reject';
+
+export const RECOMMENDATIONS: { value: Recommendation; label: string; ranked: boolean }[] = [
+  { value: 'accept', label: 'Recommend accept', ranked: true },
+  { value: 'maybe', label: 'Maybe', ranked: true },
+  { value: 'reject', label: 'Recommend reject', ranked: false },
+];
+
+export const recommendationLabel = (value: Recommendation) =>
+  RECOMMENDATIONS.find((item) => item.value === value)?.label ?? value;
+
+/** proposalReviews/<admin uid>/<proposal key> */
+export interface Review {
+  /** The submitter's key, so the database rules can find the Proposal. */
+  submitter: string;
+  recommendation: Recommendation;
+  /**
+   * Orders this Admin's Proposals within the same recommendation, lowest (best) first. Fractions
+   * let a drag save only the Proposal that moved. None on "reject", which isn't ranked.
+   */
+  rank?: number;
+  comment?: string;
+  by: string;
+  at?: number;
+}
+export type Reviews = Record<string, Record<string, Review>>;
+
+export const MAX_REVIEW_COMMENT = 2000;
+
+/** One Admin's Review of a Proposal, as shown on the Results. */
+export interface ReviewResult extends Review {
+  /** Place among that Admin's Proposals with the same recommendation, from 1. */
+  place?: number;
+  outOf?: number;
+}
+
+/** A rank that puts an item at `index` of `ranks`, which are in order and don't include it. */
+export function rankAt(ranks: number[], index: number): number {
+  const before = ranks[index - 1];
+  const after = ranks[index];
+  if (before === undefined && after === undefined) return 1;
+  if (before === undefined) return after - 1;
+  if (after === undefined) return before + 1;
+  return (before + after) / 2;
+}
+
+/** Everyone's Reviews by Proposal, each with its place in its Admin's ranking. */
+export function reviewResults(reviews: Reviews): Record<string, ReviewResult[]> {
+  const results: Record<string, ReviewResult[]> = {};
+  for (const own of Object.values(reviews)) {
+    for (const { value, ranked } of RECOMMENDATIONS) {
+      const group = Object.entries(own)
+        .filter(([, review]) => review.recommendation === value)
+        .sort(([, a], [, b]) => (a.rank ?? 0) - (b.rank ?? 0));
+      group.forEach(([key, review], i) => {
+        (results[key] ??= []).push({
+          ...review,
+          ...(ranked && { place: i + 1, outOf: group.length }),
+        });
+      });
+    }
+  }
+  for (const list of Object.values(results)) list.sort((a, b) => a.by.localeCompare(b.by));
+  return results;
+}
+
+/**
+ * Sorts strongest first: by the balance of recommendations (accept +1, maybe 0, reject −1, averaged),
+ * then by how high the Admins who ranked it put it. Proposals nobody reviewed go last.
+ */
+export function compareResults(a: ReviewResult[] = [], b: ReviewResult[] = []): number {
+  const mean = (values: number[]) => values.reduce((sum, n) => sum + n, 0) / values.length;
+  const score = (list: ReviewResult[]) =>
+    list.length
+      ? mean(list.map((r) => ({ accept: 1, maybe: 0, reject: -1 })[r.recommendation]))
+      : -2;
+  // As a share of each Admin's list, so long and short lists count the same.
+  const place = (list: ReviewResult[]) => {
+    const ranked = list.filter((r) => r.place);
+    return ranked.length ? mean(ranked.map((r) => (r.place - 0.5) / r.outOf)) : 1;
+  };
+  return score(b) - score(a) || place(a) - place(b);
+}
+
+/** e.g. "4 recommend accept · 1 maybe · 1 recommend reject". */
+export function tally(list: ReviewResult[] = []): string {
+  if (!list.length) return 'No reviews yet';
+  return RECOMMENDATIONS.map(({ value, label }) => ({
+    label: label.toLowerCase(),
+    count: list.filter((review) => review.recommendation === value).length,
+  }))
+    .filter(({ count }) => count)
+    .map(({ label, count }) => `${count} ${label}`)
+    .join(' · ');
+}
+
+/**
+ * Whether the Admin signed in with `email` would give this Proposal, so they neither review it nor
+ * decide on it.
+ */
+export function isOwnProposal(
+  email: string | null | undefined,
+  submitterEmail: string,
+  proposal: ProposalDetails,
+) {
+  const own = email?.trim().toLowerCase();
+  return (
+    !!own &&
+    [submitterEmail, ...coSpeakersOf(proposal).map((person) => person.email)].some(
+      (other) => other?.trim().toLowerCase() === own,
+    )
+  );
+}
+
+/** What a submitter sees about a Proposal; a Decision shows only once they've been emailed. */
+export type PublicStatus = 'submitted' | 'accepted' | 'waitlisted' | 'notSelected';
+
+export const PUBLIC_STATUS: Record<PublicStatus, string> = {
+  submitted: 'Submitted',
+  accepted: 'Accepted',
+  waitlisted: 'Waitlisted',
+  notSelected: 'Not selected',
+};
+
+export function publicStatus(decision: Decision | undefined): PublicStatus {
+  if (!decision?.emailedAt) return decision?.waitlistEmailedAt ? 'waitlisted' : 'submitted';
+  return decision.decision === 'rejected' ? 'notSelected' : decision.decision;
+}
+
+/** A Proposal as its submitter sees it. */
+export type OwnProposal = Proposal & { status: PublicStatus };
 
 /** What /api/proposals answers: the signed-in person's own details and Proposals. */
 export interface ProposalState {
@@ -73,7 +246,7 @@ export interface ProposalState {
   /** Their details, once they've submitted something. */
   submitter?: SubmitterDetails;
   /** Oldest first, without the withdrawn ones. */
-  proposals: Proposal[];
+  proposals: OwnProposal[];
 }
 
 /** The most Proposals one person can have in at once. Withdrawing one makes room for another. */
@@ -119,6 +292,42 @@ const FIELD_NAMES: Record<TextField, string> = {
   notes: 'notes',
 };
 
+const EMAIL = /^[^\s@/#$[\]]+@[^\s@/#$[\]]+\.[^\s@/#$[\]]+$/;
+
+/** The co-speakers in a submission, trimmed, or why they can't be saved. */
+function checkCoSpeakers(
+  value: unknown,
+  submitterEmail?: string,
+): { coSpeakers: CoSpeaker[] } | { error: string } {
+  const list = value ?? [];
+  if (!Array.isArray(list)) return { error: 'Your co-speakers must be a list.' };
+  if (list.length > MAX_CO_SPEAKERS) {
+    return { error: `You can add at most ${MAX_CO_SPEAKERS} co-speakers.` };
+  }
+  const coSpeakers: CoSpeaker[] = [];
+  const seen = new Set([submitterEmail?.trim().toLowerCase()]);
+  for (const person of list) {
+    const text = (field: string) =>
+      typeof person?.[field] === 'string' ? person[field].trim() : '';
+    const [name, email, bio] = [text('name'), text('email'), text('bio')];
+    if (!name || name.length > PROPOSAL_LIMITS.name) {
+      return { error: "Enter each co-speaker's name." };
+    }
+    if (!EMAIL.test(email) || email.length > 254) {
+      return { error: `Enter a full email address for ${name}.` };
+    }
+    if (bio.length > PROPOSAL_LIMITS.bio) {
+      return { error: `${name}'s bio can be at most ${PROPOSAL_LIMITS.bio} characters.` };
+    }
+    if (seen.has(email.toLowerCase())) {
+      return { error: "Each co-speaker needs their own email address, and it can't be yours." };
+    }
+    seen.add(email.toLowerCase());
+    coSpeakers.push({ name, email, ...(bio && { bio }) });
+  }
+  return { coSpeakers };
+}
+
 const isWebAddress = (value: string) => /^https?:\/\/[^\s]+$/i.test(value) && URL.canParse(value);
 
 /**
@@ -127,6 +336,7 @@ const isWebAddress = (value: string) => /^https?:\/\/[^\s]+$/i.test(value) && UR
  */
 export function checkSubmission(
   body: unknown,
+  submitterEmail?: string,
 ): { submitter: SubmitterDetails; proposal: ProposalDetails } | { error: string } {
   const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const text = {} as Record<TextField, string>;
@@ -153,6 +363,9 @@ export function checkSubmission(
   }
   const format = PROPOSAL_FORMATS.find((item) => item.value === input['format'])?.value;
   if (!format) return { error: 'Pick a session length.' };
+  const checked = checkCoSpeakers(input['coSpeakers'], submitterEmail);
+  if ('error' in checked) return checked;
+  const { coSpeakers } = checked;
   const { name, bio, company, website, linkedin, title, abstract, notes } = text;
   return {
     submitter: {
@@ -162,27 +375,41 @@ export function checkSubmission(
       ...(website && { website }),
       ...(linkedin && { linkedin }),
     },
-    proposal: { title, abstract, format, ...(notes && { notes }) },
+    proposal: {
+      title,
+      abstract,
+      format,
+      ...(notes && { notes }),
+      ...(coSpeakers.length && { coSpeakers }),
+    },
   };
 }
 
 const bySubmitted = (a: Proposal, b: Proposal) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0);
 
 /** A person's stored Proposals as they see them (see ProposalState). */
-export function proposalState(email: string, stored: Submitter | null): ProposalState {
+export function proposalState(
+  email: string,
+  stored: Submitter | null,
+  decisions?: SubmitterDecisions | null,
+): ProposalState {
   if (!stored) return { email, proposals: [] };
   const { name, bio, company, website, linkedin } = stored;
   return {
     email,
     submitter: { name, bio, company, website, linkedin },
     proposals: Object.entries(stored.talks ?? {})
-      .map(([$key, proposal]) => ({ ...proposal, $key }))
+      .map(([$key, proposal]) => ({
+        ...proposal,
+        $key,
+        status: publicStatus(decisions?.talks?.[$key]),
+      }))
       .filter((proposal) => !proposal.withdrawnAt)
       .sort(bySubmitted),
   };
 }
 
-export type ProposalStatus = 'undecided' | 'accepted' | 'declined' | 'withdrawn';
+export type ProposalStatus = 'undecided' | Outcome | 'withdrawn';
 
 /** One Proposal on the Admins' list. */
 export interface ProposalRow {

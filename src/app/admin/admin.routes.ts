@@ -52,8 +52,19 @@ export const AdminRoutes: Routes = [
               },
               {
                 path: 'proposals',
+                pathMatch: 'full',
                 loadComponent: () =>
                   import('./proposals.component').then((m) => m.ProposalsComponent),
+              },
+              {
+                path: 'proposals/results',
+                loadComponent: () =>
+                  import('./proposal-results.component').then((m) => m.ProposalResultsComponent),
+              },
+              {
+                path: 'proposals/send',
+                loadComponent: () =>
+                  import('./proposal-send.component').then((m) => m.ProposalSendComponent),
               },
               {
                 path: 'edit-log',

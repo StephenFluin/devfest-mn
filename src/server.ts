@@ -31,12 +31,21 @@ import {
   speakerSessionUpdate,
 } from './app/speaker-invite/speaker-session-edit';
 import { slotOf, timeConfirmationDue } from './app/speaker-invite/speaker-checklist';
-import { publicDatabase, rateLimiter, readJson, serviceDatabase } from './server-helpers';
+import {
+  publicDatabase,
+  publishedItems,
+  rateLimiter,
+  readJson,
+  serviceDatabase,
+  speakerEmailCc,
+} from './server-helpers';
 import { UntypedJson } from './app/shared/untyped-json';
 import { BurndownOrder, discountKey, DiscountUsage, PROMO_CODE } from './app/shared/campaign';
 import { addCampaignRoutes } from './campaign-routes';
 import { addLlmsRoutes } from './llms-routes';
+import { addDecisionRoutes } from './decision-routes';
 import { addProposalRoutes } from './proposal-routes';
+import { addSpeakerLinkRoutes, awaitingNews } from './speaker-link-routes';
 import { addVolunteerRoutes, sendShiftCalendar } from './volunteer-routes';
 import { volunteerSignUpsOpenAt } from './app/shared/volunteering';
 import { addStripeRoutes } from './stripe-routes';
@@ -133,16 +142,8 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
     path,
   }));
 
-  // Only schedule and speakers are public; the rest of the year is admin-only.
-  const fetchPublic = async (child: 'schedule' | 'speakers') => {
-    const response = await fetch(
-      `${environment.firebaseConfig.databaseURL}/devfest${environment.year}/${child}.json`,
-    );
-    if (!response.ok) {
-      throw new Error(`Firebase responded with ${response.status}`);
-    }
-    return Object.entries<UntypedJson>((await response.json()) ?? {});
-  };
+  const fetchPublic = async (child: 'schedule' | 'speakers') =>
+    Object.entries(await publishedItems<UntypedJson>(`devfest${environment.year}/${child}`));
   const latest = (items: SitemapEntry[]) =>
     Math.max(0, ...items.map((item) => item.updated ?? 0)) || undefined;
 
@@ -258,14 +259,7 @@ interface SpeakerLink {
 let speakerSlugs: { at: number; slugs: Promise<Map<string, SpeakerLink>> } | undefined;
 
 async function loadSpeakerSlugs(): Promise<Map<string, SpeakerLink>> {
-  const response = await fetch(
-    `${environment.firebaseConfig.databaseURL}/devfest${environment.year}/speakers.json`,
-  );
-  if (!response.ok) {
-    throw new Error(`Firebase responded with ${response.status}`);
-  }
-  const speakers: Record<string, { name?: string; published?: boolean; promoCode?: string }> =
-    (await response.json()) ?? {};
+  const speakers = await publishedItems<Speaker>(`devfest${environment.year}/speakers`);
   return new Map(
     Object.entries(speakers)
       .filter(([, speaker]) => speaker.name && speaker.published)
@@ -327,15 +321,9 @@ app.get('/calendar/:file', async (req, res) => {
       await sendShiftCalendar(res, key.slice('volunteer-'.length));
       return;
     }
-    const response = await fetch(
-      `${environment.firebaseConfig.databaseURL}/devfest${environment.year}/schedule.json`,
-    );
-    if (!response.ok) {
-      throw new Error(`Firebase responded with ${response.status}`);
-    }
-    const schedule: Session[] = Object.entries<Session>((await response.json()) ?? {})
-      .map(([$key, session]) => ({ ...session, $key }))
-      .filter((session) => session.published);
+    const schedule: Session[] = Object.entries(
+      await publishedItems<Session>(`devfest${environment.year}/schedule`),
+    ).map(([$key, session]) => ({ ...session, $key }));
     const session = schedule.find((item) => item.$key === key);
     const settings = await siteSettings();
     const event =
@@ -364,20 +352,14 @@ app.get('/calendar/:file', async (req, res) => {
 const cards = new Map<string, { version: number; png: Promise<Uint8Array> }>();
 
 async function speakerCardData(key: string) {
-  const base = `${environment.firebaseConfig.databaseURL}/devfest${environment.year}`;
-  const [speaker, schedule] = await Promise.all(
-    [`${base}/speakers/${encodeURIComponent(key)}.json`, `${base}/schedule.json`].map(
-      async (url) => {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`Firebase responded with ${response.status}`);
-        return response.json();
-      },
-    ),
-  );
-  if (!speaker?.published || !speaker.name) return null;
-  const sessions = Object.values<UntypedJson>(schedule ?? {}).filter(
-    (session) => session.published && presents(session, key),
-  );
+  const base = `devfest${environment.year}`;
+  const [speakers, schedule] = await Promise.all([
+    publishedItems<Speaker>(`${base}/speakers`),
+    publishedItems<Session>(`${base}/schedule`),
+  ]);
+  const speaker = Object.hasOwn(speakers, key) ? speakers[key] : undefined;
+  if (!speaker?.name) return null;
+  const sessions = Object.values(schedule).filter((session) => presents(session, key));
   return {
     // Matches the version speaker pages put in the URL (speaker-full.component.ts).
     version: Math.max(speaker.updatedAt ?? 0, ...sessions.map((session) => session.updatedAt ?? 0)),
@@ -656,14 +638,6 @@ app.post('/api/admin/burndown/update', async (req, res) => {
 /** Invites are sent one at a time by admins, so a small shared limit stops runaway sends. */
 const inviteLimit = { windowMs: 60_000, max: 10, recent: [] as number[] };
 
-/** Organizers copied on every email to a speaker, so they see what speakers were sent. */
-const SPEAKER_EMAIL_CC = ['cledwyn@gmail.com', 'stephen.fluin@gmail.com'];
-
-/** The CC list for an email to `to`, leaving out the speaker if they're an organizer too. */
-function speakerEmailCc(to: string) {
-  return SPEAKER_EMAIL_CC.filter((cc) => cc.toLowerCase() !== to.trim().toLowerCase());
-}
-
 /**
  * Emails a speaker the edit link for an invite the admin already created at
  * speakerInvites/<token>. Like the burndown update, the caller's ID token is passed through to
@@ -925,18 +899,21 @@ app.post('/api/speaker-edit/:token/profile', express.json({ limit: '32kb' }), as
       return;
     }
     const base = `devfest${environment.year}`;
-    // Invites (by token), speakers, and the schedule are public, so these need no credentials.
+    const db = await serviceDatabase();
+    if (!db) {
+      res.status(503).json({ error: 'Saving profiles is not configured on this server' });
+      return;
+    }
+    // The speaker and sessions may be unpublished, so the server reads them as itself.
     const [invite, scheduleMap] = await Promise.all([
       readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
-      readJson<Record<string, Session> | null>(publicDatabase(`${base}/schedule`)),
+      readJson<Record<string, Session> | null>(db(`${base}/schedule`)),
     ]);
     if (!invite?.speaker || !SESSION_KEY.test(invite.speaker)) {
       res.status(404).json({ error: 'No such invite' });
       return;
     }
-    const speaker = await readJson<Speaker | null>(
-      publicDatabase(`${base}/speakers/${invite.speaker}`),
-    );
+    const speaker = await readJson<Speaker | null>(db(`${base}/speakers/${invite.speaker}`));
     if (!speaker) {
       res.status(404).json({ error: 'No such speaker' });
       return;
@@ -949,11 +926,6 @@ app.post('/api/speaker-edit/:token/profile', express.json({ limit: '32kb' }), as
     const result = speakerProfileUpdate(req.body, { existingBio: speaker.bio, bioLocked });
     if ('error' in result) {
       res.status(result.locked ? 403 : 400).json({ error: result.error });
-      return;
-    }
-    const db = await serviceDatabase();
-    if (!db) {
-      res.status(503).json({ error: 'Saving profiles is not configured on this server' });
       return;
     }
     await readJson(
@@ -992,10 +964,15 @@ app.post(
         return;
       }
       const base = `devfest${environment.year}`;
-      // Invites (by token) and the schedule are public, so these need no credentials.
+      const db = await serviceDatabase();
+      if (!db) {
+        res.status(503).json({ error: 'Saving sessions is not configured on this server' });
+        return;
+      }
+      // The sessions may be unpublished, so the server reads them as itself.
       const [invite, scheduleMap] = await Promise.all([
         readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
-        readJson<Record<string, Session> | null>(publicDatabase(`${base}/schedule`)),
+        readJson<Record<string, Session> | null>(db(`${base}/schedule`)),
       ]);
       if (!invite?.speaker) {
         res.status(404).json({ error: 'No such invite' });
@@ -1006,7 +983,10 @@ app.post(
         $key,
       }));
       const session = schedule.find((item) => item.$key === sessionKey);
-      if (!presents(session, invite.speaker)) {
+      if (
+        !presents(session, invite.speaker) ||
+        (await awaitingNews(db, sessionKey, invite.speaker))
+      ) {
         res.status(403).json({ error: "You're not a speaker on this session" });
         return;
       }
@@ -1018,11 +998,6 @@ app.post(
       });
       if ('error' in result) {
         res.status(result.locked ? 403 : 400).json({ error: result.error });
-        return;
-      }
-      const db = await serviceDatabase();
-      if (!db) {
-        res.status(503).json({ error: 'Saving sessions is not configured on this server' });
         return;
       }
       await readJson(
@@ -1057,27 +1032,30 @@ app.post('/api/speaker-edit/:token/sessions/:session/confirm-time', async (req, 
       return;
     }
     const base = `devfest${environment.year}`;
-    // Invites (by token), the session and the settings are public, so these need no credentials.
+    const db = await serviceDatabase();
+    if (!db) {
+      res.status(503).json({ error: 'Confirming times is not configured on this server' });
+      return;
+    }
+    // The session may be unpublished, so the server reads it as itself.
     const [invite, session, showSchedule] = await Promise.all([
       readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
-      readJson<Session | null>(publicDatabase(`${base}/schedule/${sessionKey}`)),
+      readJson<Session | null>(db(`${base}/schedule/${sessionKey}`)),
       readJson<boolean | null>(publicDatabase(`${base}/settings/showSchedule`)),
     ]);
     if (!invite?.speaker || !SESSION_KEY.test(invite.speaker)) {
       res.status(404).json({ error: 'No such invite' });
       return;
     }
-    if (!presents(session, invite.speaker)) {
+    if (
+      !presents(session, invite.speaker) ||
+      (await awaitingNews(db, sessionKey, invite.speaker))
+    ) {
       res.status(403).json({ error: "You're not a speaker on this session" });
       return;
     }
     if (!timeConfirmationDue(session, showSchedule === true)) {
       res.status(409).json({ error: "This session's time isn't set yet" });
-      return;
-    }
-    const db = await serviceDatabase();
-    if (!db) {
-      res.status(503).json({ error: 'Confirming times is not configured on this server' });
       return;
     }
     const slot = slotOf(session);
@@ -1099,6 +1077,8 @@ addCampaignRoutes(app);
 addLlmsRoutes(app);
 addVolunteerRoutes(app);
 addProposalRoutes(app);
+addDecisionRoutes(app);
+addSpeakerLinkRoutes(app);
 addStripeRoutes(app);
 
 /**

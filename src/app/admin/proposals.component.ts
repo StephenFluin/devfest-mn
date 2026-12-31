@@ -1,39 +1,34 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { get, push, remove, serverTimestamp, set } from 'firebase/database';
+import { remove, serverTimestamp, set } from 'firebase/database';
 
-import { environment } from '../../environments/environment';
 import { AuthService } from '../realtime-data/auth.service';
 import { objectResource } from '../realtime-data/firebase';
-import { DataService, SpeakerInvite } from '../shared/data.service';
+import { DataService } from '../shared/data.service';
 import {
-  Decision,
-  formatLabel,
+  isOwnProposal,
+  MAX_REVIEW_COMMENT,
   ProposalRow,
-  proposalRows,
-  ProposalStatus,
-  Submitter,
-  SubmitterDecisions,
+  rankAt,
+  Recommendation,
+  RECOMMENDATIONS,
+  Review,
 } from '../shared/proposals';
-import { emailList } from '../shared/volunteering';
-import { CopyButtonComponent } from './copy-button.component';
+import { ProposalData } from './proposal-data.service';
+import { ProposalDetailsComponent } from './proposal-details.component';
 
-type Filter = ProposalStatus | 'all';
-
-const FILTERS: { value: Filter; label: string; empty: string }[] = [
-  { value: 'undecided', label: 'To decide', empty: 'Nothing left to decide.' },
-  { value: 'accepted', label: 'Accepted', empty: 'Nothing accepted yet.' },
-  { value: 'declined', label: 'Declined', empty: 'Nothing declined.' },
-  { value: 'withdrawn', label: 'Withdrawn', empty: 'Nobody has withdrawn a proposal.' },
-  { value: 'all', label: 'All', empty: 'No proposals yet.' },
-];
+interface Reviewed {
+  row: ProposalRow;
+  review: Review;
+}
 
 /**
- * What people submitted to the call for speakers, for Admins to accept or decline. Accepting makes
- * an unpublished speaker (once per person) with a speaker link, and an unpublished session, filled in
- * from the Proposal. Nothing here emails anyone: Admins send the Invite from the speaker's page.
+ * My review: where each Admin recommends accepting or rejecting Proposals, and ranks the ones they'd
+ * accept or might, before anyone sees the Results. It shows only their own opinions, so they're
+ * formed independently, and changes nothing by itself.
  *
  * Hiding who submitted a Proposal while reviewing, to reduce bias, was considered. Speakers are a big
  * draw for the conference, though, so a talk can't be fully decoupled from who's giving it, and
@@ -43,319 +38,385 @@ const FILTERS: { value: Filter; label: string; empty: string }[] = [
   template: `
     <div class="page-header">
       <div>
-        <h2>Proposals</h2>
+        <h2>My review</h2>
         <p class="muted">
-          Sessions submitted to the call for speakers. Accepting one adds an unpublished speaker and
-          session. Nobody is emailed about a decision, so contact them yourself.
+          What you think of each proposal. Only you see this page; your recommendations, rankings,
+          and comments appear with everyone's on the results page. Nothing here decides anything.
         </p>
       </div>
-      @if (emails(); as emails) {
-        <app-copy-button
-          [text]="emails"
-          caption="Copy emails"
-          label="Copy the emails of everyone shown"
-        />
-      }
+      <a mat-flat-button routerLink="/admin/proposals/results">View results</a>
     </div>
 
     @if (error(); as error) {
       <p class="error" role="alert">{{ error }}</p>
     }
-
-    <div class="segmented" role="group" aria-label="Show proposals">
-      @for (option of filters; track option.value) {
-        <button
-          type="button"
-          [class.selected]="filter() === option.value"
-          [attr.aria-pressed]="filter() === option.value"
-          (click)="filter.set(option.value)"
-        >
-          {{ option.label }} <span class="count">{{ count(option.value) }}</span>
-        </button>
-      }
-    </div>
-
-    @if (submitters.failed() || decisions.failed()) {
+    @if (data.failed() || reviews.failed()) {
       <p class="error" role="alert">
         Couldn't load the proposals. If this page is new, deploy the database rules (see the
         README).
       </p>
-    } @else if (!submitters.loaded() || !decisions.loaded()) {
+    } @else if (!data.loaded() || !reviews.loaded()) {
       <p class="muted" role="status">Loading proposals…</p>
     } @else {
-      @for (row of visible(); track row.key) {
+      <h3>
+        To review <span class="count">{{ toReview().length }}</span>
+      </h3>
+      @for (row of toReview(); track row.key) {
         <article class="card" [attr.aria-labelledby]="'proposal-' + row.key">
-          <h3 [id]="'proposal-' + row.key">{{ row.proposal.title }}</h3>
-          <p class="muted">
-            {{ row.submitter.name
-            }}{{ row.submitter.company ? ', ' + row.submitter.company : '' }} ·
-            {{ formatLabel(row.proposal.format) }} · Submitted
-            {{ row.proposal.submittedAt | date: 'MMM d' }}
-            @if (edited(row)) {
-              · Edited {{ row.proposal.updatedAt | date: 'MMM d' }}
-            }
-          </p>
-          <p class="text">{{ row.proposal.abstract }}</p>
-          @if (row.proposal.notes) {
-            <h4>Notes for the organizers</h4>
-            <p class="text">{{ row.proposal.notes }}</p>
-          }
-          <h4>About {{ row.submitter.name }}</h4>
-          <p class="text">{{ row.submitter.bio }}</p>
-          <p class="links">
-            <a [href]="'mailto:' + row.submitter.email">{{ row.submitter.email }}</a>
-            @if (row.submitter.website) {
-              <a [href]="row.submitter.website" target="_blank" rel="noopener nofollow">Website</a>
-            }
-            @if (row.submitter.linkedin) {
-              <a [href]="row.submitter.linkedin" target="_blank" rel="noopener nofollow"
-                >LinkedIn</a
-              >
-            }
-          </p>
-
-          @if (row.status === 'withdrawn') {
-            <p>
-              <strong>Withdrawn {{ row.proposal.withdrawnAt | date: 'MMM d' }}.</strong>
-              @if (session(row); as session) {
-                It had been accepted, and its
-                <a [routerLink]="['/admin/sessions', session, 'edit']">session</a> is still there.
-              }
-            </p>
-          } @else {
-            <div class="actions">
-              @switch (row.status) {
-                @case ('undecided') {
-                  <button mat-flat-button type="button" [disabled]="!!busy()" (click)="accept(row)">
-                    {{ busy() === row.key ? 'Saving…' : 'Accept' }}
-                  </button>
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [disabled]="!!busy()"
-                    (click)="decline(row)"
-                  >
-                    Decline
-                  </button>
-                }
-                @case ('accepted') {
-                  <strong>Accepted</strong>
-                  @if (session(row); as session) {
-                    <a mat-button [routerLink]="['/admin/sessions', session, 'edit']"
-                      >Open session</a
-                    >
-                  } @else if (ds.schedule.loaded()) {
-                    <span class="muted">Its session was deleted.</span>
-                    <button
-                      mat-button
-                      type="button"
-                      [disabled]="!!busy()"
-                      (click)="reconsider(row)"
-                    >
-                      Move back to undecided
-                    </button>
-                  }
-                  @if (row.speaker && ds.speaker(row.speaker)) {
-                    <a mat-button [routerLink]="['/admin/speakers', row.speaker, 'edit']"
-                      >Open speaker to email their invite</a
-                    >
-                  }
-                }
-                @case ('declined') {
-                  <strong>Declined</strong>
-                  <button mat-button type="button" [disabled]="!!busy()" (click)="reconsider(row)">
-                    Move back to undecided
-                  </button>
-                }
-              }
-            </div>
-          }
+          <h4 class="title" [id]="'proposal-' + row.key">{{ row.proposal.title }}</h4>
+          <app-proposal-details [row]="row" />
+          <ng-container *ngTemplateOutlet="opinion; context: { row }" />
         </article>
       } @empty {
-        <p class="muted" role="status">{{ emptyText() }}</p>
+        <p class="muted" role="status">
+          {{ open().length ? "You've reviewed everything." : 'No proposals to review yet.' }}
+        </p>
+      }
+      @if (own()) {
+        <p class="muted">
+          {{ own() }} of your own {{ own() === 1 ? "proposals isn't" : "proposals aren't" }} listed.
+          Other organizers review and decide on {{ own() === 1 ? 'it' : 'them' }}.
+        </p>
+      }
+
+      @for (group of groups(); track group.value) {
+        <div role="group" [attr.aria-labelledby]="'group-' + group.value">
+          <h3 [id]="'group-' + group.value">
+            {{ group.label }} <span class="count">{{ group.items.length }}</span>
+          </h3>
+          @if (group.ranked && group.items.length > 1) {
+            <p class="muted">Drag to rank them, best first.</p>
+          }
+          <ol
+            cdkDropList
+            [cdkDropListDisabled]="!group.ranked"
+            [class.unranked]="!group.ranked"
+            (cdkDropListDropped)="drop(group.items, $event)"
+          >
+            @for (item of group.items; track item.row.key; let i = $index, last = $last) {
+              <li cdkDrag cdkDragLockAxis="y" class="ranked">
+                @if (group.ranked) {
+                  <span class="handle" cdkDragHandle aria-hidden="true">⠿</span>
+                  <span class="place">{{ i + 1 }}</span>
+                }
+                <details>
+                  <summary>
+                    <strong>{{ item.row.proposal.title }}</strong>
+                    <span class="muted">{{ item.row.submitter.name }}</span>
+                  </summary>
+                  <app-proposal-details [row]="item.row" />
+                  <ng-container
+                    *ngTemplateOutlet="opinion; context: { row: item.row, review: item.review }"
+                  />
+                </details>
+                @if (group.ranked) {
+                  <span class="move">
+                    <button
+                      type="button"
+                      [disabled]="i === 0"
+                      [attr.aria-label]="'Move up: ' + item.row.proposal.title"
+                      (click)="move(group.items, i, i - 1)"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="last"
+                      [attr.aria-label]="'Move down: ' + item.row.proposal.title"
+                      (click)="move(group.items, i, i + 1)"
+                    >
+                      ↓
+                    </button>
+                  </span>
+                }
+              </li>
+            }
+          </ol>
+          @if (!group.items.length) {
+            <p class="muted">None yet.</p>
+          }
+        </div>
+      }
+      @if (decided()) {
+        <p class="muted">
+          {{ decided() }} you reviewed {{ decided() === 1 ? 'is' : 'are' }} already decided, so
+          {{ decided() === 1 ? "it's" : "they're" }} on the results page only.
+        </p>
       }
     }
+
+    <ng-template #opinion let-row="row" let-review="review">
+      <label class="comment">
+        Comment for the other organizers <span class="muted">(optional)</span>
+        <textarea
+          rows="2"
+          [maxLength]="maxComment"
+          [value]="comments()[row.key] ?? review?.comment ?? ''"
+          (input)="setComment(row, $event)"
+          (change)="review && saveComment(row, review)"
+        ></textarea>
+      </label>
+      <div class="actions" role="group" aria-label="Your recommendation">
+        @for (option of options; track option.value) {
+          <button
+            type="button"
+            mat-stroked-button
+            [class.chosen]="review?.recommendation === option.value"
+            [attr.aria-pressed]="review?.recommendation === option.value"
+            (click)="recommend(row, option.value, review)"
+          >
+            {{ option.label }}
+          </button>
+        }
+        @if (review) {
+          <button type="button" mat-button (click)="clear(row)">Clear my review</button>
+        }
+      </div>
+    </ng-template>
   `,
   styles: `
-    .segmented {
-      display: inline-flex;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-      border: 1px solid var(--mat-sys-outline);
-      border-radius: 999px;
-      overflow: hidden;
+    h3 {
+      margin: 24px 0 8px;
     }
-    .segmented button {
-      padding: 8px 16px;
-      border: 0;
-      border-left: 1px solid var(--mat-sys-outline);
-      background: transparent;
-      color: var(--mat-sys-on-surface);
-      font: var(--mat-sys-label-large);
-      cursor: pointer;
-    }
-    .segmented button:first-child {
-      border-left: 0;
-    }
-    .segmented button:hover {
-      background: var(--mat-sys-surface-container-high);
-    }
-    .segmented button.selected {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-    .segmented .count {
-      margin-left: 4px;
-      color: var(--mat-sys-on-surface-variant);
-      font-variant-numeric: tabular-nums;
-    }
-    h3,
-    .text {
+    .title {
+      margin: 0 0 4px;
+      font: var(--mat-sys-title-medium);
       overflow-wrap: anywhere;
     }
-    .text {
-      max-width: 75ch;
-      white-space: pre-line;
+    .count {
+      color: var(--mat-sys-on-surface-variant);
+      font-weight: normal;
     }
-    h4 {
-      margin: 16px 0 4px;
-      font: var(--mat-sys-title-small);
+    ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .ranked {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin: 0 0 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 8px;
+      background: var(--mat-sys-surface);
+      color: var(--mat-sys-on-surface);
+    }
+    .handle {
+      cursor: grab;
+      touch-action: none;
+      padding: 0 4px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .place {
+      min-width: 1.5em;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    details {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    summary .muted {
+      margin-left: 8px;
+    }
+    .move {
+      display: flex;
+      gap: 4px;
+    }
+    .move button {
+      width: 32px;
+      height: 32px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--mat-sys-on-surface);
+      cursor: pointer;
+    }
+    .move button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .cdk-drag-placeholder {
+      opacity: 0.4;
+    }
+    .cdk-drag-preview {
+      box-shadow: var(--mat-sys-level3);
+    }
+    .cdk-drop-list-dragging .ranked:not(.cdk-drag-placeholder),
+    .cdk-drag-animating {
+      transition: transform 200ms ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cdk-drop-list-dragging .ranked,
+      .cdk-drag-animating {
+        transition: none !important;
+      }
+    }
+    .comment {
+      display: block;
+      max-width: 75ch;
+      margin: 16px 0 12px;
+    }
+    .comment textarea {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px;
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .actions button {
       margin: 0;
     }
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 16px;
+    .actions .chosen {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
   `,
-  imports: [CopyButtonComponent, DatePipe, MatButtonModule, RouterLink],
+  imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
+    MatButtonModule,
+    NgTemplateOutlet,
+    ProposalDetailsComponent,
+    RouterLink,
+  ],
+  providers: [ProposalData],
 })
 export class ProposalsComponent {
-  ds = inject(DataService);
+  private ds = inject(DataService);
   private auth = inject(AuthService);
-  readonly formatLabel = formatLabel;
-  readonly filters = FILTERS;
+  data = inject(ProposalData);
+  readonly options = RECOMMENDATIONS;
+  readonly maxComment = MAX_REVIEW_COMMENT;
 
-  submitters = objectResource<Record<string, Submitter>>(() => this.ds.ref('proposals'), {
-    initialValue: {},
-  });
-  decisions = objectResource<Record<string, SubmitterDecisions>>(
-    () => this.ds.ref('proposalDecisions'),
+  /** Only this Admin's own. */
+  reviews = objectResource<Record<string, Review>>(
+    () => (this.auth.uid() ? this.ds.ref(`proposalReviews/${this.auth.uid()}`) : undefined),
     { initialValue: {} },
   );
-
-  private rows = computed(() => proposalRows(this.submitters(), this.decisions()));
-  filter = signal<Filter>('undecided');
-  visible = computed(() =>
-    this.rows().filter((row) => this.filter() === 'all' || row.status === this.filter()),
-  );
-  emails = computed(() => emailList(this.visible().map((row) => row.submitter.email)));
-  emptyText = computed(() => FILTERS.find((option) => option.value === this.filter())?.empty);
-
-  /** The key of the Proposal being saved. */
-  busy = signal('');
+  /** Comments being typed, by Proposal. */
+  comments = signal<Record<string, string>>({});
   error = signal('');
 
-  count(filter: Filter) {
-    return this.rows().filter((row) => filter === 'all' || row.status === filter).length;
+  private undecided = computed(() => this.data.rows().filter((row) => row.status === 'undecided'));
+  private isOwn = (row: ProposalRow) =>
+    isOwnProposal(this.auth.email(), row.submitter.email, row.proposal);
+  own = computed(() => this.undecided().filter(this.isOwn).length);
+  open = computed(() => this.undecided().filter((row) => !this.isOwn(row)));
+  /** Oldest first, so nothing waits at the bottom while new ones arrive. */
+  toReview = computed(() =>
+    this.open()
+      .filter((row) => !this.reviews()[row.key])
+      .reverse(),
+  );
+  groups = computed(() =>
+    RECOMMENDATIONS.map((option) => ({
+      ...option,
+      items: this.open()
+        .map((row): Reviewed => ({ row, review: this.reviews()[row.key] }))
+        .filter(({ review }) => review?.recommendation === option.value)
+        .sort((a, b) => (a.review.rank ?? 0) - (b.review.rank ?? 0)),
+    })),
+  );
+  decided = computed(
+    () =>
+      this.data
+        .rows()
+        .filter((row) => row.decision && row.status !== 'withdrawn' && this.reviews()[row.key])
+        .length,
+  );
+
+  setComment(row: ProposalRow, event: Event) {
+    const { value } = event.target as HTMLTextAreaElement;
+    this.comments.update((comments) => ({ ...comments, [row.key]: value }));
   }
 
-  /** Whether it changed after it was sent; the two times match on a new one. */
-  edited({ proposal }: ProposalRow) {
-    return (proposal.updatedAt ?? 0) > (proposal.submittedAt ?? 0);
-  }
-
-  /** The session made from an accepted Proposal, while it still exists. */
-  session(row: ProposalRow): string | undefined {
-    const key = row.decision?.session;
-    return this.ds.schedule().some((session) => session.$key === key) ? key : undefined;
-  }
-
-  accept(row: ProposalRow) {
-    return this.change(row, async () => {
-      const speaker = await this.speakerFor(row);
-      const session = this.ds.save('schedule', {
-        title: row.proposal.title,
-        description: row.proposal.abstract,
-        published: false,
-        speakers: { [push(this.ds.ref('schedule')).key]: speaker },
-      });
-      await session;
-      await this.decide(row, { decision: 'accepted', session: session.key });
+  recommend(row: ProposalRow, recommendation: Recommendation, review?: Review) {
+    if (review?.recommendation === recommendation) return;
+    // At the bottom of its new group, counting decided ones, which keep their place.
+    const ranks = Object.values(this.reviews())
+      .filter((other) => other.recommendation === recommendation)
+      .map((other) => other.rank ?? 0)
+      .sort((a, b) => a - b);
+    const ranked = RECOMMENDATIONS.find(({ value }) => value === recommendation).ranked;
+    void this.save(row, {
+      recommendation,
+      rank: ranked ? rankAt(ranks, ranks.length) : undefined,
+      comment: this.comments()[row.key] ?? review?.comment,
     });
   }
 
-  decline(row: ProposalRow) {
-    return this.change(row, () => this.decide(row, { decision: 'declined' }));
+  saveComment(row: ProposalRow, review: Review) {
+    void this.save(row, { ...review, comment: this.comments()[row.key] });
   }
 
-  reconsider(row: ProposalRow) {
-    return this.change(row, () => remove(this.decisionRef(row)));
+  drop(items: Reviewed[], event: CdkDragDrop<unknown>) {
+    this.move(items, event.previousIndex, event.currentIndex);
   }
 
-  private decisionRef(row: ProposalRow) {
-    return this.ds.ref(`proposalDecisions/${row.submitterKey}/talks/${row.key}`);
+  move(items: Reviewed[], from: number, to: number) {
+    if (from === to) return;
+    const { row, review } = items[from];
+    const ranks = items.filter((_, i) => i !== from).map((item) => item.review.rank ?? 0);
+    void this.save(row, { ...review, rank: rankAt(ranks, to) });
   }
 
-  private decide(row: ProposalRow, decision: Pick<Decision, 'decision' | 'session'>) {
-    return set(this.decisionRef(row), {
-      ...decision,
-      at: serverTimestamp(),
-      by: this.auth.email(),
-    });
-  }
-
-  /**
-   * The key of the submitter's speaker: the one made for an earlier Proposal, one already invited
-   * at the same email, or a new unpublished one with a speaker link.
-   */
-  private async speakerFor({ submitterKey, submitter, speaker }: ProposalRow): Promise<string> {
-    if (speaker && this.ds.speaker(speaker)) return speaker;
-    let key = await this.invitedSpeaker(submitter.email);
-    if (!key) {
-      const { name, bio, company, website, linkedin, email } = submitter;
-      const saved = this.ds.save('speakers', {
-        name,
-        bio,
-        company,
-        website,
-        linkedin,
-        published: false,
-      });
-      await saved;
-      key = saved.key;
-      await this.ds.createSpeakerInvite(key, name, email);
-      // Before the year's Eventbrite event exists there's nothing to make a code for. Saving the
-      // speaker later makes it.
-      if (environment.eventbriteEventId) await this.ds.ensureSpeakerPromoCode(key);
-    }
-    await set(this.ds.ref(`proposalDecisions/${submitterKey}/speaker`), key);
-    return key;
-  }
-
-  private async invitedSpeaker(email: string): Promise<string | undefined> {
-    const invites: Record<string, SpeakerInvite> =
-      (await get(this.ds.ref('speakerInvites'))).val() ?? {};
-    return Object.values(invites).find(
-      (invite) =>
-        invite.email?.trim().toLowerCase() === email.toLowerCase() &&
-        this.ds.speaker(invite.speaker),
-    )?.speaker;
-  }
-
-  private async change(row: ProposalRow, save: () => Promise<unknown>) {
-    if (this.busy()) return;
-    this.busy.set(row.key);
+  async clear(row: ProposalRow) {
     this.error.set('');
     try {
-      await save();
+      await remove(this.ref(row));
     } catch (error) {
-      console.error('Error saving a decision', error);
-      this.error.set(`Couldn't save "${row.proposal.title}": ${error.message ?? error}`);
-    } finally {
-      this.busy.set('');
+      this.failed(row, error);
     }
+  }
+
+  private ref(row: ProposalRow) {
+    return this.ds.ref(`proposalReviews/${this.auth.uid()}/${row.key}`);
+  }
+
+  private async save(
+    row: ProposalRow,
+    { recommendation, rank, comment }: Pick<Review, 'recommendation' | 'rank' | 'comment'>,
+  ) {
+    this.error.set('');
+    try {
+      await set(this.ref(row), {
+        submitter: row.submitterKey,
+        recommendation,
+        rank: rank ?? null,
+        comment: comment?.trim() || null,
+        by: this.auth.email(),
+        at: serverTimestamp(),
+      });
+      this.comments.update(({ [row.key]: _saved, ...others }) => others);
+    } catch (error) {
+      this.failed(row, error);
+    }
+  }
+
+  private failed(row: ProposalRow, error: unknown) {
+    console.error('Error saving a review', error);
+    this.error.set(
+      `Couldn't save your review of "${row.proposal.title}". Someone may have just decided on it; reload and try again.`,
+    );
   }
 }

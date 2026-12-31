@@ -123,16 +123,20 @@
         "$other": { ".validate": false }
       },
       "schedule": {
-        ".read": true,
-        ".indexOn": "title",
+        ".read": "(query.orderByChild === 'published' && query.equalTo === true) || (auth != null && root.child('admin/'+auth.uid).exists())",
+        ".indexOn": ["title", "published"],
         "$session_id": {
+          ".read": "data.child('published').val() === true",
           ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()"
         }
       },
       "speakers": {
-        ".read": true,
-        ".indexOn": "name",
-        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()"
+        ".read": "(query.orderByChild === 'published' && query.equalTo === true) || (auth != null && root.child('admin/'+auth.uid).exists())",
+        ".indexOn": ["name", "published"],
+        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
+        "$speaker_id": {
+          ".read": "data.child('published').val() === true"
+        }
       },
       "speakerInvites": {
         ".read": "root.child('admin/'+auth.uid).exists()",
@@ -326,24 +330,28 @@
         }
       },
       "proposalDecisions": {
+        ".read": "root.child('admin/'+auth.uid).exists()"
+      },
+      "proposalReviews": {
         ".read": "root.child('admin/'+auth.uid).exists()",
-        ".write": "$year.matches(/^devfest[0-9]{4}$/) && root.child('admin/'+auth.uid).exists()",
-        "$submitter_key": {
-          "speaker": { ".validate": "newData.isString() && newData.val().length <= 64" },
-          "talks": {
-            "$proposal_id": {
-              ".validate": "newData.hasChildren(['decision', 'at']) && newData.parent().parent().parent().parent().child('proposals/' + $submitter_key + '/talks/' + $proposal_id).exists()",
-              "decision": {
-                ".validate": "newData.val() === 'accepted' || newData.val() === 'declined'"
-              },
-              "session": { ".validate": "newData.isString() && newData.val().length <= 64" },
-              "at": { ".validate": "newData.val() === now" },
-              "by": { ".validate": "newData.isString() && newData.val().length <= 254" },
-              "$other": { ".validate": false }
-            }
-          },
-          "$other": { ".validate": false }
+        "$user_id": {
+          ".write": "$year.matches(/^devfest[0-9]{4}$/) && $user_id === auth.uid && root.child('admin/'+auth.uid).exists()",
+          "$proposal_id": {
+            ".validate": "newData.hasChildren(['submitter', 'recommendation', 'by', 'at']) && (newData.child('recommendation').val() === 'reject') === !newData.child('rank').exists() && root.child($year+'/proposals/'+newData.child('submitter').val()+'/talks/'+$proposal_id).exists() && !root.child($year+'/proposalDecisions/'+newData.child('submitter').val()+'/talks/'+$proposal_id).exists() && newData.child('submitter').val() !== auth.token.email.toLowerCase().replace('.', ',')",
+            "submitter": { ".validate": "newData.isString() && newData.val().length <= 254" },
+            "recommendation": {
+              ".validate": "newData.val() === 'accept' || newData.val() === 'maybe' || newData.val() === 'reject'"
+            },
+            "rank": { ".validate": "newData.isNumber()" },
+            "comment": { ".validate": "newData.isString() && newData.val().length <= 2000" },
+            "by": { ".validate": "newData.val() === auth.token.email" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
         }
+      },
+      "speakerResponses": {
+        ".read": "root.child('admin/'+auth.uid).exists()"
       },
       "adminNotes": {
         ".read": "root.child('admin/'+auth.uid).exists()",
