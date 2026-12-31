@@ -37,6 +37,7 @@ import { addCampaignRoutes } from './campaign-routes';
 import { addLlmsRoutes } from './llms-routes';
 import { addVolunteerRoutes, sendShiftCalendar } from './volunteer-routes';
 import { volunteerSignUpsOpenAt } from './app/shared/volunteering';
+import { addStripeRoutes } from './stripe-routes';
 
 // Set timezone to Central Time for SSR
 process.env['TZ'] = 'America/Chicago';
@@ -1060,6 +1061,7 @@ addVisitAnalytics(app);
 addCampaignRoutes(app);
 addLlmsRoutes(app);
 addVolunteerRoutes(app);
+addStripeRoutes(app);
 
 /**
  * Serve static files from /browser. Build output with a content hash in its name (main-AB12cd34.js)

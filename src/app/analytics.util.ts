@@ -27,6 +27,30 @@ export const trackTicketPurchase = function (orderData: { orderId: string }) {
   }
 };
 
+/**
+ * An order paid through the site's own Stripe checkout, reported once when the buyer lands back on
+ * the site. The server has already tied the order to their visit, so only the thank-you prompt and
+ * the ad platforms need telling, this time with what was really paid.
+ */
+export function trackSitePurchase(orderId: string, totalCents: number) {
+  completedOrder.set(orderId);
+  const key = `purchase-reported-${orderId}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    // Storage is unavailable; a reload may report the purchase twice, which is the lesser problem.
+  }
+  const value = { value: totalCents / 100, currency: 'USD', transaction_id: orderId };
+  window.gtag?.('event', 'purchase', { ...value, event_label: 'Ticket Sale' });
+  if (environment.adConversions.googleAds) {
+    window.gtag?.('event', 'conversion', {
+      ...value,
+      send_to: environment.adConversions.googleAds,
+    });
+  }
+}
+
 /** A click through to the external call for papers form. */
 export function trackCfpClick() {
   trackVisitCfp();

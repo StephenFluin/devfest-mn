@@ -562,6 +562,7 @@ export class CampaignsComponent {
   private ds = inject(DataService);
   private burndown = objectResource<{
     orders?: Record<string, BurndownOrder> | BurndownOrder[];
+    siteOrders?: Record<string, BurndownOrder>;
     discounts?: Record<string, DiscountUsage>;
   } | null>(
     () => (this.auth.isAdmin() ? ref(this.db, `burndown/${environment.year}`) : undefined),
@@ -569,7 +570,10 @@ export class CampaignsComponent {
   );
 
   private sessionList = computed(() => Object.values(this.sessions() ?? {}));
-  private orderList = computed(() => Object.values(this.burndown()?.orders ?? {}));
+  private orderList = computed(() => [
+    ...Object.values(this.burndown()?.orders ?? {}),
+    ...Object.values(this.burndown()?.siteOrders ?? {}),
+  ]);
 
   rows = computed<CampaignRow[]>(() =>
     Object.entries(this.links() ?? {})

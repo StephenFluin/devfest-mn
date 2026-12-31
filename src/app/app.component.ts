@@ -27,6 +27,7 @@ import { ticketsOnSale } from './shared/tickets-on-sale';
 import { DataService } from './shared/data.service';
 import { AuthService } from './realtime-data/auth.service';
 import { PurchaseShareComponent } from './tickets/purchase-share.component';
+import { notePage, noteTicketClick } from './tickets/checkout-origin';
 
 @Component({
   selector: 'app-root',
@@ -48,6 +49,7 @@ export class AppComponent {
   isSecure = this.isBrowser && window?.location?.protocol === 'https:';
 
   widgetReady = false;
+  private router = inject(Router);
 
   constructor() {
     const router = inject(Router);
@@ -57,6 +59,7 @@ export class AppComponent {
     }
 
     router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((n: NavigationEnd) => {
+      notePage(n.urlAfterRedirects);
       // Defaults for every page; detail pages override these once their data loads.
       const data = this.getDeepestData(router.routerState.snapshot.root);
       if (data['title'] && data['title'] !== true) {
@@ -93,7 +96,7 @@ export class AppComponent {
   }
 
   loadEBWidget() {
-    if (!this.isBrowser || this.widgetReady || !this.isSecure) {
+    if (!this.isBrowser || this.widgetReady || !this.isSecure || this.ds.sellsWithStripe()) {
       return;
     }
     this.lazyLoadEBWidget();
@@ -127,11 +130,17 @@ export class AppComponent {
    * If the user clicks before the widget is loaded, load it and then click it for them.
    */
   lazyClickEBWidget(event: MouseEvent) {
+    noteTicketClick('header');
     const opensNewTab = event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
     if (!this.isBrowser || !this.isSecure || opensNewTab) {
       return;
     }
     event.preventDefault();
+    // The site's own checkout is a form on the tickets page, not a modal.
+    if (this.ds.sellsWithStripe()) {
+      this.router.navigateByUrl('/tickets');
+      return;
+    }
     if (!this.widgetReady) {
       this.lazyLoadEBWidget().then(
         () => document.getElementById('global-ticket-button')?.click(),

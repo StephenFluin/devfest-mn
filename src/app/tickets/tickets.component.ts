@@ -5,10 +5,11 @@ import { DataService } from '../shared/data.service';
 import { ticketSalesEnd } from '../shared/event-data';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
+import { TicketCheckoutComponent } from './ticket-checkout.component';
 
 @Component({
   selector: 'app-tickets',
-  imports: [RouterLink, TicketEmbedComponent],
+  imports: [RouterLink, TicketEmbedComponent, TicketCheckoutComponent],
   host: { ngSkipHydration: 'true' },
   template: `
     <section>
@@ -23,7 +24,13 @@ import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
           <li>Catered lunch</li>
           <li>A day with the Twin Cities developer community</li>
         </ul>
-        <app-ticket-embed></app-ticket-embed>
+        @if (!ds.settings.loaded() && !ds.settings.failed()) {
+          <p>Loading tickets...</p>
+        } @else if (ds.sellsWithStripe()) {
+          <app-ticket-checkout />
+        } @else {
+          <app-ticket-embed></app-ticket-embed>
+        }
         <p class="ticket-links">
           <a routerLink="/speakers">See the speakers and talks</a> ·
           <a routerLink="/refunds">Refund policy</a> ·

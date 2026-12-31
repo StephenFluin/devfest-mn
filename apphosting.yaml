@@ -40,3 +40,15 @@ env:
     value: DevFestMN <info@devfest.mn>
     availability:
       - RUNTIME
+  # Stripe keys for the site's own ticket checkout (src/stripe-routes.ts; see "Selling tickets with
+  # Stripe" in the README). Uncomment once both secrets exist, or the rollout fails:
+  #   npx firebase apphosting:secrets:set stripeSecretKey
+  #   npx firebase apphosting:secrets:set stripeWebhookSecret
+  # - variable: STRIPE_SECRET_KEY
+  #   secret: stripeSecretKey
+  #   availability:
+  #     - RUNTIME
+  # - variable: STRIPE_WEBHOOK_SECRET
+  #   secret: stripeWebhookSecret
+  #   availability:
+  #     - RUNTIME

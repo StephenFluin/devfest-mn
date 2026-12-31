@@ -21,6 +21,8 @@ interface BurndownYear {
   eventDate: string;
   updatedAt?: string;
   orders?: BurndownOrder[];
+  /** Orders taken by the site's own Stripe checkout, by Stripe session id. */
+  siteOrders?: Record<string, BurndownOrder>;
 }
 
 interface Series {
@@ -425,10 +427,10 @@ export class BurndownComponent {
   series = computed<Series[]>(() =>
     Object.entries(this.data())
       .sort(([a], [b]) => b.localeCompare(a))
-      .map(([year, { eventDate, orders = {} }], i) => {
+      .map(([year, { eventDate, orders = {}, siteOrders = {} }], i) => {
         const perDay: number[] = [];
         let revenue = 0;
-        for (const order of Object.values(orders)) {
+        for (const order of [...Object.values(orders), ...Object.values(siteOrders)]) {
           const day = Math.max(0, daysBefore(order.day, eventDate));
           perDay[day] = (perDay[day] ?? 0) + order.tickets;
           revenue += order.price;

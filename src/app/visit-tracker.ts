@@ -12,6 +12,9 @@ const ENGAGED_AFTER = 10;
 
 interface Session {
   sid: string;
+  /** Site that linked to the visit's first page, kept so a ticket order can be credited to it. */
+  referrer?: string;
+  landing?: string;
   last: number;
   pages: number;
   engaged: boolean;
@@ -41,6 +44,20 @@ export function trackVisitPurchase(orderId: unknown) {
   send({ type: 'purchase', sid: session.sid, order: String(orderId) });
 }
 
+/**
+ * Where this visit came from, sent with a ticket checkout so every order has a source: the
+ * campaign remembered for 30 days, the site that linked here, and the visit's id.
+ */
+export function checkoutAttribution(): Record<string, string> {
+  const current = activeSession() ?? session;
+  return {
+    ...storedAttribution(),
+    ...(current?.referrer && { referrer: current.referrer }),
+    ...(current?.landing && { landing: current.landing }),
+    ...(current && { sid: current.sid }),
+  };
+}
+
 /** Call when the visitor follows a link to the external call for papers form. */
 export function trackVisitCfp() {
   if (!activeSession()) startSession(location.pathname);
@@ -50,8 +67,11 @@ export function trackVisitCfp() {
 }
 
 function startSession(path: string) {
+  const referrer = referrerHost();
   session = {
     sid: crypto.randomUUID().replace(/-/g, ''),
+    ...(referrer && { referrer }),
+    landing: path,
     last: Date.now(),
     pages: 1,
     engaged: false,
@@ -64,7 +84,7 @@ function startSession(path: string) {
       attribution[field],
     ]),
   );
-  send({ type: 'visit', sid: session.sid, ...campaign, referrer: referrerHost(), landing: path });
+  send({ type: 'visit', sid: session.sid, ...campaign, referrer, landing: path });
   countVisibleTime(session.sid);
 }
 

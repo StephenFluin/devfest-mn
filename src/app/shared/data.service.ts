@@ -136,6 +136,11 @@ export interface Settings {
    */
   volunteerSignUpsOpen?: boolean;
   /**
+   * Who takes ticket orders: Eventbrite's embedded checkout, or the site's own checkout through
+   * Stripe (see DataService.ticketProvider). Eventbrite unless set to 'stripe'.
+   */
+  ticketProvider?: 'eventbrite' | 'stripe';
+  /**
    * Minutes between back-to-back talks for attendees to get to the next one (see sessionEnd).
    * DEFAULT_TRAVEL_MINUTES while unset.
    */
@@ -229,6 +234,9 @@ export class DataService {
    * Off while it's unset or can't be read.
    */
   volunteerSignUpsSwitch = computed(() => this.settings().volunteerSignUpsOpen === true);
+
+  /** Whether tickets are sold by the site through Stripe, not by Eventbrite's widget. */
+  sellsWithStripe = computed(() => this.settings().ticketProvider === 'stripe');
 
   /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
   travelMinutes = computed(() => travelMinutes(this.settings()));
