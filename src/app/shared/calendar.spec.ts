@@ -2,6 +2,7 @@ import { environment } from '../../environments/environment';
 import { calendarEvent, CalendarEvent, googleCalendarUrl, icsFile } from './calendar';
 import { Session } from './data.service';
 import { eventUtcOffset } from './event-data';
+import { eventDate } from './event-date';
 
 const event: CalendarEvent = {
   uid: 'abc123@devfest.mn',
@@ -71,7 +72,7 @@ describe('googleCalendarUrl', () => {
 });
 
 describe('calendarEvent', () => {
-  const at = (time: string) => `${environment.eventDate}T${time}${eventUtcOffset}`;
+  const at = (time: string) => `${eventDate()}T${time}${eventUtcOffset()}`;
   const talk: Session = {
     $key: 'abc123',
     title: 'Agents and You',

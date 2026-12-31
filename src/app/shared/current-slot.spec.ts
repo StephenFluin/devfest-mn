@@ -1,14 +1,14 @@
-import { environment } from '../../environments/environment';
 import { currentSlot } from './current-slot';
 import { eventUtcOffset } from './event-data';
+import { eventDate } from './event-date';
 
-const day = environment.eventDate;
-const at = (time: string) => Date.parse(`${day}T${time}:00${eventUtcOffset}`);
+const day = eventDate();
+const at = (time: string) => Date.parse(`${day}T${time}:00${eventUtcOffset()}`);
 const slots = [
-  `${day}T09:00:00${eventUtcOffset}`,
-  `${day}T10:10:00${eventUtcOffset}`,
-  `${day}T13:20:00${eventUtcOffset}`,
-  `${day}T14:30:00${eventUtcOffset}`,
+  `${day}T09:00:00${eventUtcOffset()}`,
+  `${day}T10:10:00${eventUtcOffset()}`,
+  `${day}T13:20:00${eventUtcOffset()}`,
+  `${day}T14:30:00${eventUtcOffset()}`,
 ];
 
 describe('currentSlot', () => {

@@ -368,7 +368,7 @@ export class VolunteerComponent {
 
   open = volunteerSignUpsOpen();
   private now = tickingClock();
-  over = computed(() => this.now() > volunteerSignUpsClose.getTime());
+  over = computed(() => this.now() > volunteerSignUpsClose().getTime());
 
   roles = listResource<VolunteerRole>(
     () => query(ref(this.db, `devfest${this.year}/volunteerRoles`), orderByChild('order')),

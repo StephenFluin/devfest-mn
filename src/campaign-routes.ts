@@ -183,6 +183,12 @@ export function addCampaignRoutes(app: Express) {
           res.status(409).json({ error: 'This campaign already has a promo code in Eventbrite' });
           return;
         }
+        if (!environment.eventbriteEventId) {
+          res
+            .status(409)
+            .json({ error: `No Eventbrite event is set up for ${environment.year} yet` });
+          return;
+        }
         const token = eventbriteToken();
         if (!token) {
           res.status(500).json({ error: 'EVENTBRITE_TOKEN is not configured' });
@@ -305,6 +311,12 @@ export function addCampaignRoutes(app: Express) {
       const code = speakerPromoCode(speaker.name);
       if (!PROMO_CODE.test(code)) {
         res.status(409).json({ error: `Can't make a promo code from the name "${speaker.name}"` });
+        return;
+      }
+      if (!environment.eventbriteEventId) {
+        res
+          .status(409)
+          .json({ error: `No Eventbrite event is set up for ${environment.year} yet` });
         return;
       }
       const token = eventbriteToken();

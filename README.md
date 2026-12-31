@@ -25,7 +25,8 @@ npm start
 Then open http://localhost:4200/. The app reloads automatically when you change a source file.
 
 There's one Firebase project per year and no separate development database, so the app you run locally reads
-and writes the live site's data. Signed in as an admin, a save on your machine is a save on devfest.mn.
+and writes the live site's data. Signed in as an admin, a save on your machine is a save on the live
+site. On `main` that's the 2027 site, https://2027.devfest.mn; on the `2026` branch it's https://devfest.mn.
 
 ## Contributing
 
@@ -89,9 +90,9 @@ browser tests.
 - **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
   ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
   views.
-- **Where settings live.** What's fixed for the year (the event date, Firebase config, venue, Eventbrite event)
+- **Where settings live.** What's fixed for the year (Firebase config, venue, Eventbrite event)
   is in `src/environments/environment.ts`, whose top comment says why each stays there (see
-  [Yearly updates](#yearly-updates)). What admins change during the year (the call for speakers, ticket
+  [Yearly updates](#yearly-updates)). What admins change during the year (the event date, the call for speakers, ticket
   sales, volunteer and survey links, the schedule, the Sponsor link, travel time) is set on the admin's Site
   settings page and stored in the database at `devfest<year>/settings`.
 - **Comments and copy.** Comments explain why, in plain language, and exported functions and non-obvious
@@ -102,20 +103,18 @@ browser tests.
 The site is an Angular app with server-side rendering. Data such as sessions, speakers, and the schedule lives in
 the Firebase Realtime Database, and speaker photos live in Firebase Storage.
 
-It's served by **Firebase App Hosting** (backend `devfestmn-2026-webapp`, configured in `firebase.json` and
+It's served by **Firebase App Hosting** (backend `devfestmn-<year>-webapp`, configured in `firebase.json` and
 `apphosting.yaml`), which rolls out a branch by itself when it changes, so there's no manual deploy step for
-the website.
+the website. Each year has its own Firebase project and backend:
 
-Each year has its own branch once its event is over, as each year has its own Firebase project:
+- **`main`** is the 2027 site, at https://2027.devfest.mn until it launches on https://devfest.mn. The
+  `devfestmn-2027-webapp` backend deploys every merge.
+- **`2026`** is the DevFestMN 2026 site, live at https://devfest.mn and https://2026.devfest.mn. The
+  `devfestmn-2026-webapp` backend deploys from this branch, so a fix to the live site is a PR into `2026`. The tag
+  `2026-final` marks the site as it was when the branch was cut.
 
-- **`2026`** is the DevFestMN 2026 site, live at https://devfest.mn. The `devfestmn-2026-webapp` backend
-  deploys from this branch, so a fix to the live site is a PR into `2026`. The tag `2026-final` marks the site
-  as it was when the branch was cut.
-- **`main`** is the 2027 site. It deploys nowhere until the 2027 Firebase project and its App Hosting backend
-  exist (see "Yearly updates"), so merging to `main` does not change the live site.
-
-Which branch a backend deploys is a setting in App Hosting (Firebase console → App Hosting → the backend →
-Settings → Deployment), not in this repository.
+`node scripts/new-year.mts status --year <year>` shows which branch a year's backend deploys, its latest
+rollouts, and the state of its domain.
 
 Database and Storage security rules (`database.rules.json` and `storage.rules`) aren't deployed by App
 Hosting. To change them, sign in and deploy just the rules. The Firebase CLI is a project dependency, so run it
@@ -131,23 +130,102 @@ npx firebase deploy --only database,storage
 
 ## Yearly updates
 
-We keep the same codebase every year but move to a new Firebase project.
+We keep the same codebase every year but move to a new Firebase project, served at
+`https://<year>.devfest.mn` until it takes over https://devfest.mn. `scripts/new-year.mts` does most of it.
+Each step prints what it would do until you add `--apply`, and skips what's already done, so it can be run
+again after a problem.
 
-1. Create the new Firebase project and an App Hosting backend connected to this repo.
-2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
-3. Update `src/environments/environment.ts` with the new Firebase config, event date, venue, and Eventbrite
-   event. Deploy the database rules to the new project, then set up the year on the admin's Site settings
-   page (see [Site settings through the year](#site-settings-through-the-year)). A new year's project starts
-   with the call for speakers unannounced, volunteer sign-ups closed, no volunteer or survey link, the
-   schedule hidden, and the Sponsor link and ticket sales on. Session reviews open by themselves as each session starts.
-4. Find and replace the old year and date throughout the code.
-5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
-6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
-7. Point last year's archive at its own subdomain (see [Archiving a past year](#archiving-a-past-year)).
-8. If you copy speakers or sessions over from an older year (before the **Published** flag), run
-   `node scripts/publish-flag.mts --flags --sessions --year <year>` to see what it would change, then again with
-   `--apply`. It renames speakers' old `confirmed` flag to `published`, publishes sessions saved before the flag
-   existed, and gives each speaker without a session an unpublished "<Name>'s session".
+### Start a new year
+
+You need to be an owner of both years' projects and of `fluindotio` (which holds the devfest.mn DNS), signed
+in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
+
+1. **Freeze last year.** Tag `main` as `2027-final`, cut the branch `2027` from it, and push both. Then have
+   last year's backend deploy that branch, so changes to `main` stop reaching the live site:
+
+   ```bash
+   node scripts/new-year.mts backend --year 2027 --branch 2027 --apply
+   ```
+
+2. **Create the project** `devfestmn-2028` in the [Firebase console](https://console.firebase.google.com), and
+   put it on the Blaze plan. Then set up its database, storage, sign-in, security rules, and first admin (you):
+
+   ```bash
+   node scripts/new-year.mts project --year 2028 --apply
+   ```
+
+3. **Point the code at it.** This edits the config files and adds last year's ticket sales to
+   `data/burndown-history.json`. Review the changes, and get them ready to merge into `main`:
+
+   ```bash
+   node scripts/new-year.mts code --year 2028 --apply
+   ```
+
+4. **Create the backend**, which deploys `main`. The first run prints a link to authorize GitHub, which has to
+   be done by a person in a browser. Open it, then run the same command again:
+
+   ```bash
+   node scripts/new-year.mts backend --year 2028 --apply
+   ```
+
+5. **Copy the secrets** (Eventbrite and Resend) from last year's project. Deploys fail without them:
+
+   ```bash
+   node scripts/new-year.mts secrets --year 2028 --apply
+   ```
+
+6. **Connect `2028.devfest.mn`** and add its DNS records:
+
+   ```bash
+   node scripts/new-year.mts domain --year 2028 --apply
+   ```
+
+7. **Merge the changes from step 3** into `main`, which deploys the site. Check on it, and the domain, with:
+
+   ```bash
+   node scripts/new-year.mts status --year 2028
+   ```
+
+8. **Set up the year** on the admin's Site settings page (see
+   [Site settings through the year](#site-settings-through-the-year)), starting with the event date. A new year
+   starts with the date to be announced, the preview banner on, ticket sales off, the call for speakers
+   unannounced, volunteer sign-ups closed, no volunteer or survey link, the schedule hidden, and the Sponsor
+   link on. Add the other organizers on the Admins page.
+
+Some things can't be scripted, because they need deciding first:
+
+- The venue, parking, and rooms in `src/environments/environment.ts`.
+- `eventbriteEventId` in the same file, once the Eventbrite event exists. Until then, leave ticket sales off;
+  promo codes and the ticket burndown say there's no event yet.
+- `sponsorPacket` in the same file, once there's a new information sheet in `src/a/`. The Sponsors page leaves
+  out the download until then.
+- The share image, which has the date drawn on it. Run this whenever the date changes, and commit the result:
+
+  ```bash
+  scripts/og-image.sh 'Saturday, December 4th, 2027'
+  ```
+
+- The topics on the home page and the call for speakers page, which describe the year's program.
+
+If you copy speakers or sessions over from an older year (before the **Published** flag), run
+`node scripts/publish-flag.mts --flags --sessions --year <year>` to see what it would change, then again with
+`--apply`. It renames speakers' old `confirmed` flag to `published`, publishes sessions saved before the flag
+existed, and gives each speaker without a session an unpublished "<Name>'s session".
+
+### Launch it on devfest.mn
+
+1. Point last year's archive at its own subdomain (see [Archiving a past year](#archiving-a-past-year)).
+2. Switch the site's own address over, which updates links, the sitemap, and emails, and merge it:
+
+   ```bash
+   node scripts/new-year.mts code --year 2028 --site https://devfest.mn --apply
+   ```
+
+3. In the Firebase console, remove `devfest.mn` from last year's App Hosting backend and add it to the new
+   one, then replace its `fah-claim` TXT record in the `devfest-mn` DNS zone (project `fluindotio`) with the one
+   the console gives. Leave the zone's other records alone: they run email. The script won't touch
+   `devfest.mn` itself, so this can't happen by accident.
+4. Switch off the preview banner in Site settings.
 
 ## Archiving a past year
 
@@ -259,7 +337,7 @@ Every order records where it came from, which Eventbrite orders mostly didn't:
 
 ### Setting it up
 
-1. In Stripe, create a webhook endpoint for `https://devfest.mn/api/stripe/webhook` with the events
+1. In Stripe, create a webhook endpoint for `/api/stripe/webhook` on the address in `siteUrl` (update it when `siteUrl` changes) with the events
    `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
 2. Store the secret key and the endpoint's signing secret, then uncomment the Stripe entries in
    `apphosting.yaml`:
@@ -411,6 +489,13 @@ index the page and not the copy.
 
 ### Site settings through the year
 
+**Event date**, on the admin's Site settings page, is the day of the conference
+(`devfest<year>/settings/eventDate`). The whole site follows it: pages, calendar files, emails, data for search
+engines, and when tickets and volunteer sign-ups stop. Until it's set, the site says the date is to be announced,
+and new sessions are put on the first Saturday in December (`src/app/shared/event-date.ts`). Changing it doesn't
+move sessions that already have a time; Site settings says how many are left on another day. The share image needs
+redrawing too (see [Yearly updates](#yearly-updates)).
+
 The admin's Site settings page (`/admin/settings`) holds what changes during the year, with no deploy. Each
 setting is stored at `devfest<year>/settings/<name>` (anyone can read them, only admins can write them), so the
 page needs the database rules deployed (see
@@ -446,7 +531,11 @@ are, or while the setting is unset, the schedule stays hidden.
 
 ### Getting the site ready for the day of the event
 
-Two more switches on Site settings (`/admin/settings`) prepare the site for the day, also with no deploy.
+More switches on Site settings (`/admin/settings`) prepare the site for the day, also with no deploy.
+
+**Show the preview banner** puts a line at the top of every page saying the site is a preview and details may
+change, for a new year's site before it's announced. It's off until someone switches it on, which
+`scripts/new-year.mts` does for a new project. It's stored at `devfest<year>/settings/showPreviewBanner`.
 
 **Show the Sponsor link**: switch it off once it's too late to sponsor. The Sponsor link leaves the menu, the
 home page stops saying sponsorships are available, and `/sponsors` leaves the sitemap. Sponsors' logos stay on
@@ -458,7 +547,7 @@ database rules deployed.
 tickets before the event day ends. The Tickets link leaves the menu, the home page loses its ticket buttons and
 Eventbrite checkout, speaker pages lose their ticket links, and the data for search engines stops offering
 tickets. The `/tickets` page still opens for anyone with the address. It's on until someone switches it off, and
-tickets stop by themselves after 11:59pm Minneapolis time on `eventDate` either way.
+tickets stop by themselves after 11:59pm Minneapolis time on the event date either way.
 
 ### Travel time between talks
 
@@ -488,7 +577,7 @@ Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md), and why it works the 
 
 - **Shifts** (`/admin/volunteers/shifts`): add the Roles you need people for (Check In, Clean Up, …), then each
   Role's Shifts: a day, start and end times in Minneapolis time, and how many people are needed. The day starts
-  on `eventDate`, but a Shift can be on any day (setup the night before, for example). Each Role has **Copy
+  on the event date, but a Shift can be on any day (setup the night before, for example). Each Role has **Copy
   emails** for everyone on its Shifts. Changing a Shift's time warns you but keeps everyone on it; deleting a
   Shift or Role asks first and removes its sign-ups.
 - **Schedule** (`/admin/volunteers/schedule`): every Shift in time order, grouped by day, with who's on it.
@@ -501,7 +590,7 @@ Shift, Sign-up) are defined in [GLOSSARY.md](GLOSSARY.md), and why it works the 
 
 **Volunteers sign up themselves** at `/volunteer` once an admin switches on **Open volunteer sign-ups** on Site
 settings (`/admin/settings`). It's off until someone switches it on, and sign-ups close by themselves after
-11:59pm Minneapolis time on `eventDate`. While it's on, the home page, the ticket page and the call for speakers
+11:59pm Minneapolis time on the event date. While it's on, the home page, the ticket page and the call for speakers
 link to `/volunteer`, and it's in the sitemap. Anyone can see the Roles, their Shifts and how full each is ("2 of
 4 filled"), but never who's on them. Signing up takes a Google sign-in. The first time, people give their name,
 an optional phone and an optional note; after that, a Shift takes one tap. A Shift stops taking sign-ups when
@@ -576,7 +665,7 @@ npx firebase apphosting:secrets:set resendApiKey
 ```
 
 ```bash
-npx firebase apphosting:secrets:grantaccess resendApiKey --backend devfestmn-2026-webapp
+npx firebase apphosting:secrets:grantaccess resendApiKey --backend devfestmn-2027-webapp
 ```
 
 Locally, emails are printed to the server log instead of sent, unless `.env` has `RESEND_API_KEY` (and
@@ -590,15 +679,14 @@ writes with its App Hosting service account. This lets the server lock a speaker
 **title** and **slides link** starting 1 day after the talk concludes (admins can still edit them anytime), while leaving session
 descriptions and other profile fields editable. So this needs:
 
-- Anonymous sign-in enabled in the Firebase console (Authentication → Sign-in method → Anonymous), once per
-  year's project.
+- Anonymous sign-in, which `scripts/new-year.mts` turns on for each year's project.
 - The database rules deployed (see [How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
 For photo uploads, the App Hosting service account also needs permission to create objects in the Storage
-bucket. If uploads fail with a Storage 403 in the App Hosting logs, grant it:
+bucket, which `scripts/new-year.mts` gives it. If uploads fail with a Storage 403 in the App Hosting logs, grant it:
 
 ```bash
-gcloud storage buckets add-iam-policy-binding gs://devfestmn-2026.firebasestorage.app --member=serviceAccount:firebase-app-hosting-compute@devfestmn-2026.iam.gserviceaccount.com --role=roles/storage.objectCreator
+gcloud storage buckets add-iam-policy-binding gs://devfestmn-2027.firebasestorage.app --member=serviceAccount:firebase-app-hosting-compute@devfestmn-2027.iam.gserviceaccount.com --role=roles/storage.objectCreator
 ```
 
 Locally there are no Google credentials, so to try profile saves, session saves, or photo uploads, run the

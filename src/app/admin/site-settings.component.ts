@@ -7,12 +7,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { DataService, Settings } from '../shared/data.service';
 import { DEFAULT_TRAVEL_MINUTES, MAX_TRAVEL_MINUTES } from '../shared/event-data';
+import { environment } from '../../environments/environment';
+import { eventDate, eventDateAnnounced, eventDateDisplay } from '../shared/event-date';
 import { cfpState } from '../shared/cfp-deadline';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 /** Settings saved as text: dates (YYYY-MM-DD) and links. */
-type TextSetting = 'cfpOpens' | 'cfpCloses' | 'cfpLink' | 'volunteerLink' | 'surveyLink';
+type TextSetting =
+  'eventDate' | 'cfpOpens' | 'cfpCloses' | 'cfpLink' | 'volunteerLink' | 'surveyLink';
 
 /** The longest link the database rules accept. */
 const MAX_LINK_LENGTH = 2048;
@@ -22,10 +25,10 @@ const isLink = (value: string) =>
   value.length <= MAX_LINK_LENGTH && /^https?:\/\/[^ ]+$/.test(value);
 
 /**
- * The site-wide settings admins change without a deploy: the call for speakers, volunteer sign-ups
- * (here, or on another site), announcing the schedule, taking down the Sponsor link for the day of
- * the event, ticket sales, the travel time between back-to-back talks, and the attendee survey.
- * Also where non-admins land, to be told they aren't one yet.
+ * The site-wide settings admins change without a deploy: the event date, the preview banner, the call
+ * for speakers, volunteer sign-ups (here, or on another site), announcing the schedule, taking down
+ * the Sponsor link for the day of the event, ticket sales, the travel time between back-to-back
+ * talks, and the attendee survey. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -43,6 +46,67 @@ const isLink = (value: string) =>
       @if (error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
       }
+
+      <section class="card setting" aria-labelledby="date-heading">
+        <div>
+          <h3 id="date-heading">Event date</h3>
+          @if (eventDateAnnounced()) {
+            <p>
+              <strong>{{ eventDateDisplay() }}.</strong> Shown across the site, in calendar files
+              and emails, and to search engines. Tickets stop selling at the end of this day.
+            </p>
+          } @else {
+            <p>
+              <strong>Not announced yet.</strong> The site says the date is to be announced. Until
+              it's set, new sessions are put on {{ eventDate() | date: 'EEEE, MMMM d' }}.
+            </p>
+          }
+          @if (onAnotherDay(); as count) {
+            <p class="error">
+              {{ count }} {{ count === 1 ? 'session is' : 'sessions are' }} still on another day.
+              Changing the date doesn't move them, so set {{ count === 1 ? 'its' : 'their' }} start
+              {{ count === 1 ? 'time' : 'times' }} again in
+              <a routerLink="/admin/sessions">Session planning</a>.
+            </p>
+          }
+          <p class="muted">
+            A day in {{ year }}. The picture shown when the site is shared has the date drawn on it,
+            so it needs a developer to redraw it (scripts/og-image.sh).
+          </p>
+        </div>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Date</mat-label>
+          <input
+            matInput
+            type="date"
+            [min]="year + '-01-01'"
+            [max]="year + '-12-31'"
+            [value]="ds.settings().eventDate ?? ''"
+            (change)="setText('eventDate', $event)"
+          />
+        </mat-form-field>
+      </section>
+
+      <section class="card setting" aria-labelledby="preview-heading">
+        <div>
+          <h3 id="preview-heading">Preview banner</h3>
+          @if (ds.showPreviewBanner()) {
+            <p>
+              <strong>Showing.</strong> A banner at the top of every page says this is a preview of
+              the DevFestMN {{ year }} site and details may change.
+            </p>
+          } @else {
+            <p><strong>Off.</strong> Pages have no preview banner.</p>
+          }
+          <p class="muted">Switch it off when the {{ year }} site is ready to announce.</p>
+        </div>
+        <mat-slide-toggle
+          [checked]="ds.showPreviewBanner()"
+          (change)="set('showPreviewBanner', $event, ds.showPreviewBanner)"
+        >
+          Show the preview banner
+        </mat-slide-toggle>
+      </section>
 
       <section class="card setting" aria-labelledby="cfp-heading">
         <div>
@@ -398,6 +462,19 @@ export class SiteSettingsComponent {
   ds = inject(DataService);
   ticketsOnSale = ticketsOnSale();
   volunteerSignUpsOpen = volunteerSignUpsOpen();
+  readonly year = environment.year;
+  readonly eventDate = eventDate;
+  readonly eventDateAnnounced = eventDateAnnounced;
+  readonly eventDateDisplay = eventDateDisplay;
+
+  /** Sessions with a start time on a day other than the event date, left behind when it changed. */
+  onAnotherDay = computed(
+    () =>
+      this.ds
+        .schedule()
+        .filter((session) => session.startTime && !session.startTime.startsWith(eventDate()))
+        .length,
+  );
 
   /** Published sessions the schedule can't place yet: no start time, or no room unless it's for everyone. */
   unplaced = computed(
@@ -417,7 +494,12 @@ export class SiteSettingsComponent {
 
   /** Saves a switch for everyone right away; `saved` is what the site has now. */
   async set(
-    key: 'showSchedule' | 'showSponsor' | 'showRegister' | 'volunteerSignUpsOpen',
+    key:
+      | 'showPreviewBanner'
+      | 'showSchedule'
+      | 'showSponsor'
+      | 'showRegister'
+      | 'volunteerSignUpsOpen',
     change: MatSlideToggleChange,
     saved: () => boolean,
   ) {
@@ -463,6 +545,12 @@ export class SiteSettingsComponent {
       this.error.set(
         `Links must start with https:// (or http://), with no spaces, up to ${MAX_LINK_LENGTH} characters.`,
       );
+      restore();
+      return;
+    }
+    // Typing a date can go outside the field's min and max, which only limit the picker.
+    if (value && key === 'eventDate' && !value.startsWith(`${environment.year}-`)) {
+      this.error.set(`The event date has to be in ${environment.year}.`);
       restore();
       return;
     }

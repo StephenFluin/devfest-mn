@@ -1,5 +1,6 @@
 import { environment } from '../../environments/environment';
 import { SPEAKER_PROMO_PERCENT } from './slug';
+import { eventDateDisplay } from './event-date';
 
 /**
  * Ready-to-post messages that attendees and speakers can share, each with a link tagged so the UTM
@@ -68,7 +69,8 @@ export function shareOptions(
   });
 }
 
-const EVENT = `DevFestMN ${environment.year}, the Twin Cities developer conference on ${environment.eventDateDisplay}`;
+const eventText = () =>
+  `DevFestMN ${environment.year}, the Twin Cities developer conference on ${eventDateDisplay()}`;
 
 /** What a new ticket holder can post. */
 export function attendeeShareOptions() {
@@ -78,7 +80,7 @@ export function attendeeShareOptions() {
     'attendee_share',
     `Join me at DevFestMN ${environment.year}`,
     (link) =>
-      `I just got my ticket to ${EVENT} in Minneapolis. ` +
+      `I just got my ticket to ${eventText()} in Minneapolis. ` +
       `A day of sessions on AI agents, engineering, design, and the business of software. Join me! ${link} #DevFestMN`,
   );
 }
@@ -91,7 +93,7 @@ export function speakerShareOptions(nameSlug: string, sessions: string[], promoC
     // The /s/ redirect sets utm_source=speaker and the speaker's campaign; `m` is the medium.
     const link = `${environment.siteUrl}/s/${nameSlug}?m=${network === 'copy' ? 'chat' : network}`;
     const text =
-      `I'm speaking at ${EVENT} in Minneapolis${about}. ` +
+      `I'm speaking at ${eventText()} in Minneapolis${about}. ` +
       `Come say hi!${offer} Tickets and details: ${link} #DevFestMN`;
     return {
       network,

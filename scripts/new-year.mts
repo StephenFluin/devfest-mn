@@ -626,21 +626,22 @@ interface DnsRecord {
 
 async function setUpDomain() {
   const url = `${HOSTING}/${backendName}/domains/${domain}`;
-  await ensure(`Domain ${domain} on ${backendId}`, !!(await api(url)), async () =>
-    finish(HOSTING, await api(`${HOSTING}/${backendName}/domains?domainId=${domain}`, 'POST', {})),
+  // Not waited for: App Hosting only finishes creating the domain once its DNS records exist.
+  await ensure(`Domain ${domain} on ${backendId}`, !!(await api(url)), () =>
+    api(`${HOSTING}/${backendName}/domains?domainId=${domain}`, 'POST', {}),
   );
   let state = await api(url);
-  if (!state) {
+  if (!state && !apply) {
     console.log('  would   add the DNS records App Hosting asks for');
     return;
   }
   // The records take a moment to appear after the domain is created.
-  for (let i = 0; i < 12 && !state.customDomainStatus?.requiredDnsUpdates && apply; i++) {
-    if (state.customDomainStatus?.hostState === 'HOST_ACTIVE') break;
+  for (let i = 0; i < 12 && !state?.customDomainStatus?.requiredDnsUpdates && apply; i++) {
+    if (state?.customDomainStatus?.hostState === 'HOST_ACTIVE') break;
     await sleep(5000);
     state = await api(url);
   }
-  const updates: Json[] = state.customDomainStatus?.requiredDnsUpdates ?? [];
+  const updates: Json[] = state?.customDomainStatus?.requiredDnsUpdates ?? [];
   const records: DnsRecord[] = updates
     .flatMap((update) => update.desired ?? [])
     .flatMap((set: Json) => set.records ?? [])

@@ -1,5 +1,5 @@
-import { environment } from '../../environments/environment';
 import { withOffset } from './event-data';
+import { eventDate } from './event-date';
 
 /** The date in Minneapolis at a moment, as YYYY-MM-DD. */
 const minneapolisDate = (now: number) =>
@@ -10,7 +10,7 @@ const minneapolisDate = (now: number) =>
  * e.g. the 1:20 slot at 1:33. Undefined on any other day, or before the first session starts.
  */
 export function currentSlot(startTimes: string[], now = Date.now()): string | undefined {
-  if (minneapolisDate(now) !== environment.eventDate) return undefined;
+  if (minneapolisDate(now) !== eventDate()) return undefined;
   let current: string | undefined;
   let currentStart = -Infinity;
   for (const time of startTimes) {

@@ -15,6 +15,7 @@ import {
   ticketsOnSaleAt,
   withOffset,
 } from './event-data';
+import { eventDate } from './event-date';
 
 describe('centralUtcOffset', () => {
   it("is Minneapolis's offset on that date, in winter and in summer time", () => {
@@ -25,20 +26,20 @@ describe('centralUtcOffset', () => {
 
 describe('ticketsOnSaleAt', () => {
   it('ends at 11:59:59pm Minneapolis time on the event date', () => {
-    expect(ticketSalesEnd.toISOString()).toBe(
-      new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`).toISOString(),
+    expect(ticketSalesEnd().toISOString()).toBe(
+      new Date(`${eventDate()}T23:59:59${eventUtcOffset()}`).toISOString(),
     );
   });
 
   it('sells tickets through the end of the event day and not after', () => {
-    const end = ticketSalesEnd.getTime();
+    const end = ticketSalesEnd().getTime();
     expect(ticketsOnSaleAt(true, end - 86_400_000)).toBe(true);
     expect(ticketsOnSaleAt(true, end)).toBe(true);
     expect(ticketsOnSaleAt(true, end + 1000)).toBe(false);
   });
 
   it('never sells tickets while showRegister is off', () => {
-    expect(ticketsOnSaleAt(false, ticketSalesEnd.getTime() - 86_400_000)).toBe(false);
+    expect(ticketsOnSaleAt(false, ticketSalesEnd().getTime() - 86_400_000)).toBe(false);
   });
 });
 
@@ -49,11 +50,11 @@ describe('withOffset', () => {
   });
 
   it("gives an older, zoneless time the event's offset", () => {
-    expect(withOffset('2026-12-05T13:40:00')).toBe(`2026-12-05T13:40:00${eventUtcOffset}`);
+    expect(withOffset('2026-12-05T13:40:00')).toBe(`2026-12-05T13:40:00${eventUtcOffset()}`);
   });
 
   it('adds the seconds a date needs before its offset', () => {
-    expect(withOffset('2026-12-05T13:40')).toBe(`2026-12-05T13:40:00${eventUtcOffset}`);
+    expect(withOffset('2026-12-05T13:40')).toBe(`2026-12-05T13:40:00${eventUtcOffset()}`);
   });
 });
 
@@ -80,8 +81,8 @@ describe('formatMinnesotaTime', () => {
   });
 
   it('interprets zoneless ISO strings in Minneapolis time', () => {
-    expect(formatMinnesotaTime(`${environment.eventDate}T09:00`)).toBe('9 AM');
-    expect(formatMinnesotaTime(`${environment.eventDate}T13:40:00`)).toBe('1:40 PM');
+    expect(formatMinnesotaTime(`${eventDate()}T09:00`)).toBe('9 AM');
+    expect(formatMinnesotaTime(`${eventDate()}T13:40:00`)).toBe('1:40 PM');
   });
 
   it('handles empty, nullish, and legacy non-ISO inputs safely', () => {
@@ -218,7 +219,7 @@ describe('travelMinutes', () => {
 });
 
 describe('sessionEvent', () => {
-  const at = (time: string) => `${environment.eventDate}T${time}${eventUtcOffset}`;
+  const at = (time: string) => `${eventDate()}T${time}${eventUtcOffset()}`;
   const speakers: Record<string, Speaker> = {
     jane: { $key: 'jane', name: 'Jane Doe', published: true },
     hidden: { $key: 'hidden', name: 'Not Yet', published: false },
@@ -265,7 +266,7 @@ describe('sessionEvent', () => {
       '@id': `${environment.siteUrl}/schedule/abc123/agents-and-you#event`,
       name: 'Agents and You',
       startDate: at('13:40'),
-      endDate: `${environment.eventDate}T14:20:00${eventUtcOffset}`,
+      endDate: `${eventDate()}T14:20:00${eventUtcOffset()}`,
       location: { '@type': 'Place', name: 'Schulze 127' },
     });
   });
@@ -288,7 +289,7 @@ describe('sessionEvent', () => {
   it('offers tickets only while the site sells them', () => {
     // Ticket sales also end after the event day, so check on a day they're still open.
     vi.useFakeTimers();
-    vi.setSystemTime(ticketSalesEnd.getTime() - 86_400_000);
+    vi.setSystemTime(ticketSalesEnd().getTime() - 86_400_000);
     try {
       const open = { showSchedule: true, showRegister: true, travelMinutes: 5, standalone: true };
       const selling = sessionEvent(talk, [talk], lookup, open);
@@ -320,7 +321,7 @@ describe('sessionEvent', () => {
 });
 
 describe('scheduledSessionEvents', () => {
-  const at = (time: string) => `${environment.eventDate}T${time}${eventUtcOffset}`;
+  const at = (time: string) => `${eventDate()}T${time}${eventUtcOffset()}`;
   const first: Session = { $key: 'a', title: 'First', startTime: at('09:15'), room: 'Auditorium' };
   const second: Session = {
     $key: 'b',
@@ -354,7 +355,7 @@ describe('scheduledSessionEvents', () => {
     const zoneless: Session = {
       $key: 'o',
       title: 'Zoneless',
-      startTime: `${environment.eventDate}T16:00`,
+      startTime: `${eventDate()}T16:00`,
     };
     expect(names([zoneless, zoned])).toEqual(['Zoned', 'Zoneless']);
   });

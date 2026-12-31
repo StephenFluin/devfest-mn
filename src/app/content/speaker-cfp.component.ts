@@ -7,6 +7,7 @@ import { cfpCountdown, cfpState } from '../shared/cfp-deadline';
 import { DataService } from '../shared/data.service';
 import { trackCfpClick } from '../analytics.util';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
+import { eventDateDisplay } from '../shared/event-date';
 
 @Component({
   selector: 'app-speaker-cfp',
@@ -15,6 +16,7 @@ import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 })
 export class SpeakerCfpComponent {
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
   ds = inject(DataService);
   countdown = cfpCountdown();
   cfp = cfpState();

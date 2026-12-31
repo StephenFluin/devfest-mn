@@ -13,6 +13,7 @@ import { slugify, summarize } from '../shared/slug';
 import { speakerLinks } from '../shared/speaker-links';
 import { conferenceEvent, sessionEvent } from '../shared/event-data';
 import { speakerMarkdownUrl } from '../shared/llms';
+import { eventDateDisplay } from '../shared/event-date';
 
 /** An absolute URL for an image that may be stored as a site-relative path. */
 const absolute = (url: string) => (url.startsWith('/') ? `${environment.siteUrl}${url}` : url);
@@ -26,6 +27,7 @@ export class SpeakerFullComponent {
   auth = inject(AuthService);
   private ds = inject(DataService);
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
   ticketsOnSale = ticketsOnSale();
   slugify = slugify;
   summarize = summarize;
@@ -98,7 +100,7 @@ function describe(speaker: Speaker, sessions: Session[]) {
   const titles = sessions.map((session) => session.title).filter(Boolean);
   const who = speaker.company ? `${speaker.name} from ${speaker.company}` : speaker.name;
   const about = titles.length ? ` on “${titles.join('” and “')}”` : '';
-  const intro = `${who} speaks${about} at DevFestMN ${environment.year}, ${environment.eventDateDisplay} in Minneapolis.`;
+  const intro = `${who} speaks${about} at DevFestMN ${environment.year}, ${eventDateDisplay()} in Minneapolis.`;
   // Add the bio only when it fits; a bio cut to a few words reads worse than none.
   const full = speaker.bio ? `${intro} ${summarize(speaker.bio, 1000)}` : intro;
   return full.length <= 160 ? full : summarize(intro);

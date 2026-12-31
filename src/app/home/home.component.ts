@@ -21,6 +21,7 @@ import { listResource } from '../realtime-data/firebase';
 import { Sponsor, sponsorGroups } from '../shared/sponsor';
 import { slugify } from '../shared/slug';
 import { conferenceEvent, personRef } from '../shared/event-data';
+import { eventDateAnnounced, eventDateDisplay } from '../shared/event-date';
 
 @Component({
   templateUrl: './home.component.html',
@@ -90,6 +91,8 @@ import { conferenceEvent, personRef } from '../shared/event-data';
 })
 export class HomeComponent {
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
+  eventDateAnnounced = eventDateAnnounced;
   private meta = inject(OurMeta);
   cfpCountdown = cfpCountdown();
   cfp = cfpState();

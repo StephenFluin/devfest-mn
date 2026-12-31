@@ -1,8 +1,8 @@
 import { Component, computed, signal } from '@angular/core';
-import { environment } from '../../environments/environment';
 import { completedOrder } from '../analytics.util';
 import { attendeeShareOptions } from '../shared/share';
 import { ShareButtonsComponent } from '../shared/share-buttons.component';
+import { eventDateDisplay } from '../shared/event-date';
 import { conferenceCalendarEvent, conferenceIcsPath, googleCalendarUrl } from '../shared/calendar';
 
 /**
@@ -19,15 +19,15 @@ import { conferenceCalendarEvent, conferenceIcsPath, googleCalendarUrl } from '.
         <button type="button" class="close" (click)="dismissed.set(true)" aria-label="Close">
           ×
         </button>
-        <h2 id="purchase-share-heading">You're in! See you {{ environment.eventDateDisplay }}.</h2>
+        <h2 id="purchase-share-heading">You're in! See you {{ eventDateDisplay() }}.</h2>
         <p>
           Know a developer who'd love DevFestMN? Most people hear about it from someone they know.
         </p>
-        <app-share-buttons [options]="options" label="Tell a friend" />
+        <app-share-buttons [options]="options()" label="Tell a friend" />
         <p class="calendar">
           Save the date:
-          <a [href]="calendar.google" target="_blank" rel="noopener">Google Calendar</a> ·
-          <a [href]="calendar.ics">Apple or Outlook</a>
+          <a [href]="calendar().google" target="_blank" rel="noopener">Google Calendar</a> ·
+          <a [href]="calendar().ics">Apple or Outlook</a>
         </p>
       </aside>
     }
@@ -86,12 +86,12 @@ import { conferenceCalendarEvent, conferenceIcsPath, googleCalendarUrl } from '.
   imports: [ShareButtonsComponent],
 })
 export class PurchaseShareComponent {
-  environment = environment;
+  eventDateDisplay = eventDateDisplay;
   order = completedOrder;
   dismissed = signal(false);
-  options = attendeeShareOptions();
+  options = computed(() => attendeeShareOptions());
   calendar = computed(() => ({
     google: googleCalendarUrl(conferenceCalendarEvent()),
     ics: conferenceIcsPath,
-  }))();
+  }));
 }

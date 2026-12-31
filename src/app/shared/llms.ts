@@ -11,6 +11,7 @@ import {
   withOffset,
 } from './event-data';
 import { speakerLinks } from './speaker-links';
+import { eventDateWithYear, siteDescription } from './event-date';
 
 /**
  * The site as Markdown for AI assistants and other tools that read text rather than pages:
@@ -62,7 +63,6 @@ export const speakerMarkdownUrl = (speaker: Speaker) => `${speakerUrl(speaker)}.
 export const sessionMarkdownUrl = (session: Session) => `${sessionUrl(session)}.md`;
 
 const eventName = `${environment.siteName} ${environment.year}`;
-const eventDay = `${environment.eventDateDisplay}, ${environment.year}`;
 
 /** Text people typed, on one line, so it can't break out of a list item or heading. */
 const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -161,9 +161,9 @@ export function llmsTxt(content: LiveContent, now = Date.now()): string {
   return [
     `# ${eventName}`,
     '',
-    `> ${environment.siteDescription}`,
+    `> ${siteDescription()}`,
     '',
-    `${eventName} is on ${eventDay}, at ${environment.venueName}, ${environment.venueAddress}. ` +
+    `${eventName} is on ${eventDateWithYear()}, at ${environment.venueName}, ${environment.venueAddress}. ` +
       `It's run by GDG Twin Cities; questions go to ${environment.contactEmail}. ` +
       'Every time is Minneapolis (US Central) time.',
     '',
@@ -182,7 +182,7 @@ export function sessionMarkdown(session: Session, content: LiveContent): string 
   const time = timeRange(session, content);
   const speakers = speakersOf(session, content);
   const facts = [
-    time && `- Time: ${eventDay}, ${time} (US Central)`,
+    time && `- Time: ${eventDateWithYear()}, ${time} (US Central)`,
     roomOf(session, content) && `- Room: ${roomOf(session, content)}`,
     trackOf(session) && `- Track: ${trackOf(session)}`,
     speakers.length &&
@@ -195,7 +195,7 @@ export function sessionMarkdown(session: Session, content: LiveContent): string 
   return [
     `# ${oneLine(session.title)}`,
     '',
-    `A session at ${eventName}, ${eventDay}, at ${environment.venueName} in Minneapolis.`,
+    `A session at ${eventName}, ${eventDateWithYear()}, at ${environment.venueName} in Minneapolis.`,
     '',
     ...facts,
     '',
@@ -218,7 +218,7 @@ export function speakerMarkdown(speaker: Speaker, content: LiveContent): string 
   return [
     `# ${oneLine(speaker.name)}`,
     '',
-    `Speaking at ${eventName}, ${eventDay}, at ${environment.venueName} in Minneapolis.`,
+    `Speaking at ${eventName}, ${eventDateWithYear()}, at ${environment.venueName} in Minneapolis.`,
     '',
     ...facts,
     '',

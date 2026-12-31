@@ -91,7 +91,7 @@
             [ngModel]="timeOf(session.startTime)"
             (ngModelChange)="setTime(session, $event)"
           />
-          <mat-hint>{{ environment.eventDateDisplay }}, Minneapolis time</mat-hint>
+          <mat-hint>{{ eventDateDisplay() }}, Minneapolis time</mat-hint>
         </mat-form-field>
         <mat-form-field>
           <mat-label>Length</mat-label>

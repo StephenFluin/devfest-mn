@@ -6,7 +6,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { environment } from '../../environments/environment';
 import {
   dayLabel,
   MAX_NEEDED,
@@ -18,6 +17,7 @@ import {
 } from '../shared/volunteering';
 import { CopyButtonComponent } from './copy-button.component';
 import { VolunteerData } from './volunteer-data.service';
+import { eventDate } from '../shared/event-date';
 
 interface RoleDraft {
   key?: string;
@@ -411,7 +411,7 @@ export class VolunteerShiftsComponent {
             end: '',
             needed: last.needed,
           }
-        : { role, date: environment.eventDate, start: '', end: '', needed: 1 },
+        : { role, date: eventDate(), start: '', end: '', needed: 1 },
     );
   }
 

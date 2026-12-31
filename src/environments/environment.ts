@@ -4,7 +4,7 @@ import type { TicketType } from '../app/shared/ticketing';
  * Settings fixed at build time. Changing one takes a deploy.
  *
  * Settings admins change during the year live in the database instead, on the admin Site settings
- * page (/admin/settings): the call for speakers' dates and form (cfpOpens, cfpCloses, cfpLink),
+ * page (/admin/settings): the event date, the preview banner, the call for speakers' dates and form (cfpOpens, cfpCloses, cfpLink),
  * ticket sales (showRegister), the volunteer sign-up and survey links, announcing the schedule, the
  * Sponsor link, and the travel time between talks. Rooms are edited at /admin/rooms.
  *
@@ -12,10 +12,7 @@ import type { TicketType } from '../app/shared/ticketing';
  * - firebaseConfig: the site needs it to reach the database, so it can't be stored there.
  * - year: names the database path every setting is read from (devfest<year>/settings), so it has
  *   to be known before any of them.
- * - eventDate, eventDateDisplay: the code works out Minneapolis's UTC offset, the ticket cutoff and
- *   every session's times from the date as it loads, before any database read, and it changes only
- *   with a new year's project.
- * - siteName, siteUrl, siteDescription, socialImage, contactEmail: used by the server and the mailer
+ * - siteName, siteUrl, socialImage, contactEmail: used by the server and the mailer
  *   and in every page's metadata and structured data, and they rarely change.
  * - eventbriteEventId, adConversions: tie the build to a ticketing event and ad campaign, set up
  *   once a year alongside the Firebase project.
@@ -23,25 +20,24 @@ import type { TicketType } from '../app/shared/ticketing';
  *   venueRooms is only the default until rooms are saved at /admin/rooms.
  */
 export const environment = {
-  year: '2026',
+  year: '2027',
   siteName: 'DevFestMN',
-  siteUrl: 'https://devfest.mn',
-  siteDescription:
-    'DevFestMN 2026 is a one-day Twin Cities developer conference on Saturday, December 5th, covering AI agents, engineering, design, and the business of software.',
+  siteUrl: 'https://2027.devfest.mn',
   socialImage: '/a/images/og-image.jpg',
   contactEmail: 'info@devfest.mn',
-  eventDate: '2026-12-05',
-  eventDateDisplay: 'Saturday, December 5th',
   firebaseConfig: {
-    apiKey: 'AIzaSyC6c2soUhewnosbGiLJJLoF3a7Q54InVk0',
-    authDomain: 'devfestmn-2026.firebaseapp.com',
-    databaseURL: 'https://devfestmn-2026-default-rtdb.firebaseio.com',
-    projectId: 'devfestmn-2026',
-    storageBucket: 'devfestmn-2026.firebasestorage.app',
-    messagingSenderId: '126057052732',
-    appId: '1:126057052732:web:dce9551e4bb4ae60c1e139',
+    apiKey: 'AIzaSyASPL6wWwmDNyxaNvfbsMepyunKN5mXPIw',
+    authDomain: 'devfestmn-2027.firebaseapp.com',
+    databaseURL: 'https://devfestmn-2027-default-rtdb.firebaseio.com',
+    projectId: 'devfestmn-2027',
+    storageBucket: 'devfestmn-2027.firebasestorage.app',
+    messagingSenderId: '874197089134',
+    appId: '1:874197089134:web:5d0491b7060e070bc69f7f',
   },
-  eventbriteEventId: '1996529152440',
+  /** Empty until the year's Eventbrite event exists; keep ticket sales off until then. */
+  eventbriteEventId: '',
+  /** The year's sponsor information sheet, e.g. '/a/sponsor-packet-2026.pdf'; hidden while empty. */
+  sponsorPacket: '',
   /**
    * Tickets the site sells itself through Stripe, while Site settings says to sell with Stripe
    * (see src/app/shared/ticketing.ts). Prices are in cents, before tax. For an early price, list it

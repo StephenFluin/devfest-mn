@@ -6,6 +6,7 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import montserrat400 from '@fontsource/montserrat/files/montserrat-latin-400-normal.woff2';
 import montserrat700 from '@fontsource/montserrat/files/montserrat-latin-700-normal.woff2';
 import { environment } from './environments/environment';
+import { eventDateWithYear } from './app/shared/event-date';
 
 /**
  * 1200x630 social share card for a speaker: photo, name, company, session, and the event date over
@@ -147,7 +148,7 @@ export async function renderSpeakerCard(speaker: CardSpeaker, imagesFolder: stri
       el(
         'div',
         { position: 'absolute', right: 60, bottom: 40, fontSize: 30, color: '#222' },
-        `${environment.eventDateDisplay}, ${environment.year} · Minneapolis`,
+        `${eventDateWithYear()} · Minneapolis`,
       ),
     ],
   );

@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { DataService } from './data.service';
-import { ticketSalesEnd } from './event-data';
-import { serverAgreedClock } from './server-clock';
+import { ticketsOnSaleAt } from './event-data';
+import { tickingClock } from './server-clock';
 
 /**
  * Whether to show ticket buttons and the ticket widget: while the admins' `showRegister` setting is
@@ -10,7 +10,6 @@ import { serverAgreedClock } from './server-clock';
  */
 export function ticketsOnSale() {
   const ds = inject(DataService);
-  const beforeSalesEnd = () => Date.now() <= ticketSalesEnd.getTime();
-  const salesOpen = serverAgreedClock('ticketSalesOpen', beforeSalesEnd, beforeSalesEnd());
-  return computed(() => ds.showRegister() && salesOpen());
+  const now = tickingClock();
+  return computed(() => ticketsOnSaleAt(ds.showRegister(), now()));
 }

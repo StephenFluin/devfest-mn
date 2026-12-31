@@ -1,5 +1,7 @@
+import { computed } from '@angular/core';
 import { environment } from '../../environments/environment';
 import type { Session, Settings, Speaker } from './data.service';
+import { eventDate, eventDateAnnounced, siteDescription } from './event-date';
 import { slugify, summarize } from './slug';
 
 /**
@@ -18,13 +20,13 @@ export const centralUtcOffset = (date: string) =>
     .value.replace('GMT', '');
 
 /** Minneapolis's UTC offset on the event date, e.g. "-06:00". */
-export const eventUtcOffset = centralUtcOffset(environment.eventDate);
+export const eventUtcOffset = computed(() => centralUtcOffset(eventDate()));
 
 /** A session start time with its time zone; older sessions were saved without one. */
 export const withOffset = (time: string) =>
   /(Z|[+-]\d\d:\d\d)$/.test(time)
     ? time
-    : `${time.length === 16 ? `${time}:00` : time}${eventUtcOffset}`;
+    : `${time.length === 16 ? `${time}:00` : time}${eventUtcOffset()}`;
 
 const minnesotaTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Chicago',
@@ -56,9 +58,9 @@ export function formatMinnesotaTime(value: string | Date | null | undefined): st
 
 /** A moment as Minneapolis time on the event date, e.g. "2026-12-05T10:00:00-06:00". */
 const inEventZone = (date: Date) => {
-  const [hours, minutes] = eventUtcOffset.split(':').map(Number);
+  const [hours, minutes] = eventUtcOffset().split(':').map(Number);
   const offset = (hours * 60 + Math.sign(hours) * minutes) * 60_000;
-  return `${new Date(date.getTime() + offset).toISOString().slice(0, 19)}${eventUtcOffset}`;
+  return `${new Date(date.getTime() + offset).toISOString().slice(0, 19)}${eventUtcOffset()}`;
 };
 
 const HOUR = 3_600_000;
@@ -132,7 +134,9 @@ const venue = {
 };
 
 /** The last moment tickets are sold: 11:59pm Minneapolis time on the event date. */
-export const ticketSalesEnd = new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`);
+export const ticketSalesEnd = computed(
+  () => new Date(`${eventDate()}T23:59:59${eventUtcOffset()}`),
+);
 
 /**
  * Whether tickets are on sale at `now`: while `showRegister` (the admins' Site settings switch) is
@@ -140,7 +144,7 @@ export const ticketSalesEnd = new Date(`${environment.eventDate}T23:59:59${event
  * themselves, with no deploy needed.
  */
 export function ticketsOnSaleAt(showRegister: boolean, now = Date.now()) {
-  return showRegister && now <= ticketSalesEnd.getTime();
+  return showRegister && now <= ticketSalesEnd().getTime();
 }
 
 /**
@@ -178,10 +182,13 @@ export function conferenceEvent({ showRegister }: { showRegister: boolean }, ext
     '@id': EVENT_ID,
     name: `DevFestMN ${environment.year}`,
     url: environment.siteUrl,
-    description: environment.siteDescription,
+    description: siteDescription(),
     image: [`${environment.siteUrl}${environment.socialImage}`],
-    startDate: `${environment.eventDate}T09:00:00${eventUtcOffset}`,
-    endDate: `${environment.eventDate}T17:00:00${eventUtcOffset}`,
+    // Left out until the date is announced, so search engines don't list a guess.
+    ...(eventDateAnnounced() && {
+      startDate: `${eventDate()}T09:00:00${eventUtcOffset()}`,
+      endDate: `${eventDate()}T17:00:00${eventUtcOffset()}`,
+    }),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: venue,

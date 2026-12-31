@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { DataService } from './data.service';
-import { serverAgreedClock } from './server-clock';
-import { volunteerSignUpsClose } from './volunteering';
+import { tickingClock } from './server-clock';
+import { volunteerSignUpsOpenAt } from './volunteering';
 
 /**
  * Whether Volunteers can sign up at /volunteer: while the admins' Site settings switch is on, until
@@ -10,7 +10,6 @@ import { volunteerSignUpsClose } from './volunteering';
  */
 export function volunteerSignUpsOpen() {
   const ds = inject(DataService);
-  const beforeClose = () => Date.now() <= volunteerSignUpsClose.getTime();
-  const notClosed = serverAgreedClock('volunteerSignUpsNotClosed', beforeClose, beforeClose());
-  return computed(() => ds.volunteerSignUpsSwitch() && notClosed());
+  const now = tickingClock();
+  return computed(() => volunteerSignUpsOpenAt(ds.volunteerSignUpsSwitch(), now()));
 }
