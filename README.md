@@ -515,6 +515,17 @@ setting is saved it has its new-year default.
 
 The schedule, Sponsor link, ticket sales and travel time are covered below.
 
+### What appears by itself
+
+The admin menu leaves out pages until there's something to see on them. They still open for anyone with the
+address. The rules are in `src/app/admin/page-stages.ts`:
+
+- **Ticket sales**: once `eventbriteEventId` is set, or while the site sells tickets through Stripe. `/admin`
+  opens on it until the event, and otherwise on Site settings.
+- **Campaigns** and **UTM funnel**: while ticket sales are on.
+- **Rooms** and the public **Schedule** link: once there's a session, published or not.
+- **Feedback** and **Session scores**: from the event day on.
+
 ### Announcing the schedule
 
 The schedule is announced with the **Show the schedule** switch on the admin Site settings page

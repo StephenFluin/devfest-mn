@@ -3,17 +3,30 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { AuthService } from '../realtime-data/auth.service';
+import { DataService } from '../shared/data.service';
 import { environment } from '../../environments/environment';
+import { tickingClock } from '../shared/server-clock';
+import { eventHasCome, hasSessions, hasTicketSales, sellingTickets } from './page-stages';
 
-/** The admin nav, in order of what matters most as the event approaches. */
-const NAV = [
+interface NavLink {
+  path: string;
+  label: string;
+  /** Whether there's anything to see on the page yet. Always shown when left out. */
+  shown?: (ds: DataService, now: number) => boolean;
+}
+
+/**
+ * The admin nav, in order of what matters most as the event approaches. Pages with nothing to see
+ * yet are left out until they matter (see page-stages.ts).
+ */
+const NAV: { label: string; links: NavLink[] }[] = [
   {
     label: 'Grow',
     links: [
-      { path: '/admin/burndown', label: 'Ticket sales' },
-      { path: '/admin/campaigns', label: 'Campaigns' },
+      { path: '/admin/burndown', label: 'Ticket sales', shown: (ds) => hasTicketSales(ds) },
+      { path: '/admin/campaigns', label: 'Campaigns', shown: sellingTickets },
       { path: '/admin/sponsors', label: 'Sponsors' },
-      { path: '/admin/utm-funnel', label: 'UTM funnel' },
+      { path: '/admin/utm-funnel', label: 'UTM funnel', shown: sellingTickets },
     ],
   },
   {
@@ -28,17 +41,21 @@ const NAV = [
     label: 'Manage',
     links: [
       { path: '/admin/settings', label: 'Site settings' },
-      { path: '/admin/rooms', label: 'Rooms' },
+      { path: '/admin/rooms', label: 'Rooms', shown: hasSessions },
       { path: '/admin/volunteers', label: 'Volunteers' },
       { path: '/admin/admins', label: 'Admins' },
-      { path: '/admin/reports', label: 'Feedback' },
-      { path: '/admin/session-report', label: 'Session scores' },
+      { path: '/admin/reports', label: 'Feedback', shown: (_, now) => eventHasCome(now) },
+      {
+        path: '/admin/session-report',
+        label: 'Session scores',
+        shown: (_, now) => eventHasCome(now),
+      },
     ],
   },
   {
     label: 'Public site',
     links: [
-      { path: '/schedule', label: 'Schedule' },
+      { path: '/schedule', label: 'Schedule', shown: hasSessions },
       { path: '/speakers', label: 'Speakers' },
     ],
   },
@@ -85,7 +102,7 @@ const NAV = [
               <span class="eyebrow">DevFestMN {{ year }}</span>
               <strong>Admin</strong>
             </a>
-            @for (group of nav; track group.label) {
+            @for (group of nav(); track group.label) {
               <div class="group">
                 <span class="group-label" [id]="'nav-' + $index">{{ group.label }}</span>
                 <ul [attr.aria-labelledby]="'nav-' + $index">
@@ -268,7 +285,14 @@ const NAV = [
 export class AdminComponent {
   auth = inject(AuthService);
   readonly year = environment.year;
-  readonly nav = NAV;
+  private ds = inject(DataService);
+  private now = tickingClock();
+  readonly nav = computed(() =>
+    NAV.map((group) => ({
+      ...group,
+      links: group.links.filter((link) => link.shown?.(this.ds, this.now()) ?? true),
+    })),
+  );
   private router = inject(Router);
   readonly signInError = signal('');
 

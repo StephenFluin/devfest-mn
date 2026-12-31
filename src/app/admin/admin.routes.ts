@@ -1,18 +1,15 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Routes } from '@angular/router';
 import { AuthService } from '../realtime-data/auth.service';
-import { eventUtcOffset } from '../shared/event-data';
-import { eventDate } from '../shared/event-date';
+import { DataService } from '../shared/data.service';
 import { confirmLeavingUnsaved } from '../shared/unsaved-changes';
+import { adminStartPage } from './page-stages';
 
 /**
  * The database rules are what actually protect admin data; this keeps non-admins from loading
  * the admin pages at all. Returning false (not a redirect) lets /admin fall through to the home
  * page, which shows the login button.
  */
-/** Midnight in Minneapolis at the start of the event day. */
-const eventDayStart = () => new Date(`${eventDate()}T00:00:00${eventUtcOffset()}`).getTime();
-
 const isAdmin: CanMatchFn = () => inject(AuthService).checkAdmin();
 
 export const AdminRoutes: Routes = [
@@ -24,13 +21,13 @@ export const AdminRoutes: Routes = [
         path: '',
         loadComponent: () => import('./admin.component').then((m) => m.AdminComponent),
         children: [
-          // /admin opens on ticket sales until the event, then on the site settings. This has to
-          // come first: the guarded group below has an empty path, so for admins it would
-          // otherwise match /admin with no page to show.
+          // /admin opens on ticket sales until the event, if there are any, or on the site settings.
+          // This has to come first: the guarded group below has an empty path, so for admins it
+          // would otherwise match /admin with no page to show.
           {
             path: '',
             pathMatch: 'full',
-            redirectTo: () => (Date.now() < eventDayStart() ? 'burndown' : 'settings'),
+            redirectTo: () => adminStartPage(inject(DataService)),
           },
           // Not guarded: it tells non-admins they aren't one yet.
           {
