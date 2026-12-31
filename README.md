@@ -589,7 +589,8 @@ cleared is left out of that average rather than counted as zero.
 Set a close date on Site settings (`/admin/settings`) to open the call for speakers. While it's open, people
 submit sessions at `/speaker-cfp/submit`. It takes a Google sign-in, so they can come back to change or withdraw
 what they sent until submissions close, and still read it afterwards. One person can have up to 5 sessions in at once, each with
-up to 2 co-speakers. Nobody can see anyone else's.
+up to 2 co-speakers. Nobody can see anyone else's. The form asks for a LinkedIn profile (or another one, for people not on LinkedIn), where they live,
+and links to past talks and other work. Location and past work are for reviewers only, and never go on the site.
 
 **Proposals** in the admin has three steps. Admins recommend, then one of them decides, then someone sends the emails:
 

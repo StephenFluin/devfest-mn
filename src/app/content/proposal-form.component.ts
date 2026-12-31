@@ -33,7 +33,15 @@ import { formChanged, UnsavedChangesForm, warnOnPageUnload } from '../shared/uns
 
 type Draft = SubmitterDetails & ProposalDetails;
 
-const EMPTY: Draft = { name: '', bio: '', title: '', abstract: '', format: 'talk' };
+const EMPTY: Draft = {
+  name: '',
+  bio: '',
+  linkedin: '',
+  location: '',
+  title: '',
+  abstract: '',
+  format: 'talk',
+};
 const NO_ONE: CoSpeaker = { name: '', email: '', bio: '' };
 
 /**
@@ -213,9 +221,7 @@ const NO_ONE: CoSpeaker = { name: '', email: '', bio: '' };
             </label>
             <label>
               Notes for the organizers <span class="muted">(optional, never published)</span>
-              <span class="muted hint">
-                Links to past talks, articles, or code, what you'd need, or anything else.
-              </span>
+              <span class="muted hint"> What you'd need, or anything else we should know. </span>
               <textarea
                 name="notes"
                 rows="4"
@@ -303,6 +309,50 @@ const NO_ONE: CoSpeaker = { name: '', email: '', bio: '' };
               ></textarea>
             </label>
             <label>
+              LinkedIn
+              <span class="muted hint">
+                So we know who you are. Not on LinkedIn? Link another profile that shows it.
+              </span>
+              <input
+                name="linkedin"
+                type="url"
+                required
+                placeholder="https://www.linkedin.com/in/…"
+                [maxLength]="limits.linkedin"
+                [value]="draft().linkedin ?? ''"
+                (input)="set('linkedin', $event)"
+              />
+            </label>
+            <label>
+              Location <span class="muted">(never published)</span>
+              <span class="muted hint">
+                City, and state or country. You can submit from anywhere in the world.
+              </span>
+              <input
+                name="location"
+                required
+                placeholder="Minneapolis, MN, or Toronto, Canada"
+                [maxLength]="limits.location"
+                [value]="draft().location"
+                (input)="set('location', $event)"
+              />
+            </label>
+            <label>
+              Speaking and other relevant work
+              <span class="muted">(optional, never published)</span>
+              <span class="muted hint">
+                Links to recordings, slides, past sessions, articles, or code, one per line.
+              </span>
+              <textarea
+                name="work"
+                rows="4"
+                placeholder="https://"
+                [maxLength]="limits.work"
+                [value]="draft().work ?? ''"
+                (input)="set('work', $event)"
+              ></textarea>
+            </label>
+            <label>
               Company <span class="muted">(optional)</span>
               <input
                 name="company"
@@ -323,18 +373,6 @@ const NO_ONE: CoSpeaker = { name: '', email: '', bio: '' };
                 (input)="set('website', $event)"
               />
             </label>
-            <label>
-              LinkedIn <span class="muted">(optional)</span>
-              <input
-                name="linkedin"
-                type="url"
-                placeholder="https://www.linkedin.com/in/…"
-                [maxLength]="limits.linkedin"
-                [value]="draft().linkedin ?? ''"
-                (input)="set('linkedin', $event)"
-              />
-            </label>
-
             @if (error(); as error) {
               <p class="error" role="alert">{{ error }}</p>
             }

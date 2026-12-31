@@ -1,4 +1,6 @@
 import {
+  isLinkedIn,
+  splitLinks,
   canChangeDecision,
   compareResults,
   isOwnProposal,
@@ -18,6 +20,8 @@ import {
 const form = {
   name: ' Ada Lovelace ',
   bio: 'Writes programs.',
+  linkedin: 'https://www.linkedin.com/in/ada',
+  location: 'London, UK',
   title: 'Notes on the engine',
   abstract: 'What it can and cannot do.',
   format: 'talk',
@@ -26,7 +30,12 @@ const form = {
 describe('checkSubmission', () => {
   it('trims, and leaves out empty optional fields and anything unknown', () => {
     expect(checkSubmission({ ...form, company: ' ', published: true })).toEqual({
-      submitter: { name: 'Ada Lovelace', bio: 'Writes programs.' },
+      submitter: {
+        name: 'Ada Lovelace',
+        bio: 'Writes programs.',
+        linkedin: 'https://www.linkedin.com/in/ada',
+        location: 'London, UK',
+      },
       proposal: {
         title: 'Notes on the engine',
         abstract: 'What it can and cannot do.',
@@ -36,7 +45,7 @@ describe('checkSubmission', () => {
   });
 
   it('needs a title, an abstract, a name, a bio and a known length', () => {
-    for (const field of ['title', 'abstract', 'name', 'bio', 'format']) {
+    for (const field of ['title', 'abstract', 'name', 'bio', 'format', 'linkedin', 'location']) {
       expect(checkSubmission({ ...form, [field]: '' })).toHaveProperty('error');
     }
     expect(checkSubmission({ ...form, format: 'keynote' })).toHaveProperty('error');
@@ -63,6 +72,8 @@ const ada: Submitter = {
   email: 'ada@example.com',
   name: 'Ada',
   bio: 'Bio',
+  linkedin: 'https://www.linkedin.com/in/ada',
+  location: 'London, UK',
   talks: {
     second: { title: 'Second', abstract: 'b', format: 'talk', submittedAt: 2 },
     first: { title: 'First', abstract: 'a', format: 'talk', submittedAt: 1 },
@@ -212,5 +223,21 @@ describe('decisions', () => {
     expect(canChangeDecision({ decision: 'waitlisted', emailStartedAt: 1, emailedAt: 2 })).toBe(
       true,
     );
+  });
+});
+
+describe('who submitted', () => {
+  it('tells LinkedIn from other profiles', () => {
+    expect(isLinkedIn('https://ca.linkedin.com/in/ada')).toBe(true);
+    expect(isLinkedIn('https://notlinkedin.com/in/ada')).toBe(false);
+    expect(isLinkedIn(undefined)).toBe(false);
+  });
+
+  it('finds the links in what they wrote', () => {
+    const parts = splitLinks('Keynote: https://a.example/x?y=1.\njavascript:alert(1)');
+    expect(parts.filter((part) => part.link).map((part) => part.text)).toEqual([
+      'https://a.example/x?y=1',
+    ]);
+    expect(parts.map((part) => part.text).join('')).toContain('.\njavascript:alert(1)');
   });
 });

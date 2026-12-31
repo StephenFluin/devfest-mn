@@ -9,6 +9,7 @@ import {
   canChangeDecision,
   coSpeakersOf,
   type Decision,
+  isLinkedIn,
   isOwnProposal,
   type Outcome,
   type Proposal,
@@ -198,8 +199,9 @@ async function makeSession(
 ): Promise<Pick<Decision, 'session' | 'speakers' | 'madeSpeakers'>> {
   const made: string[] = [];
   const speakerFor = async (
-    person: Pick<Submitter, 'name' | 'email' | 'company' | 'website' | 'linkedin'> & {
+    person: Pick<Submitter, 'name' | 'email' | 'company' | 'website'> & {
       bio?: string;
+      linkedin?: string;
     },
     known?: string,
   ) => {
@@ -214,7 +216,8 @@ async function makeSession(
     if (!key) {
       key = newKey();
       made.push(key);
-      const { name, bio, company, website, linkedin } = person;
+      const { name, bio, company, website } = person;
+      const linkedin = isLinkedIn(person.linkedin) ? person.linkedin : undefined;
       const speaker = { name, bio, company, website, linkedin, published: false };
       update[`speakers/${key}`] = {
         ...(await withRenderedMarkdown(speaker)),
@@ -444,7 +447,7 @@ export function addDecisionRoutes(app: Express) {
           await save(db, update);
           return [];
         }
-        const { name, bio, company, website, linkedin, email } = submitter;
+        const { name, bio, company, website, linkedin, location, work, email } = submitter;
         const { title, abstract, format, notes } = proposal;
         const coSpeakers = coSpeakersOf(proposal);
         const session =
@@ -471,7 +474,7 @@ export function addDecisionRoutes(app: Express) {
             format,
             notes,
             coSpeakers,
-            submitter: { name, bio, company, website, linkedin, email },
+            submitter: { name, bio, company, website, linkedin, location, work, email },
           },
           ...session,
           ...(waitlistEmailedAt && { waitlistEmailedAt }),

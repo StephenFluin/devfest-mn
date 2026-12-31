@@ -48,7 +48,12 @@ export interface SubmitterDetails {
   bio: string;
   company?: string;
   website?: string;
-  linkedin?: string;
+  /** Who they are: LinkedIn, or another profile for someone without one (see isLinkedIn). */
+  linkedin: string;
+  /** Where they'd travel from, which could be anywhere. For the organizers only. */
+  location: string;
+  /** Links to past talks and other work, as they typed them. For the organizers only. */
+  work?: string;
 }
 
 /** proposals/<submitter key>/talks/<proposal key> */
@@ -274,6 +279,8 @@ export const PROPOSAL_LIMITS = {
   company: SPEAKER_LIMITS.company,
   website: SPEAKER_LIMITS.website,
   linkedin: SPEAKER_LIMITS.linkedin,
+  location: 100,
+  work: 2000,
   title: SESSION_LIMITS.title,
   abstract: SESSION_LIMITS.description,
   notes: 2000,
@@ -287,6 +294,8 @@ const FIELD_NAMES: Record<TextField, string> = {
   company: 'company',
   website: 'website',
   linkedin: 'LinkedIn link',
+  location: 'location',
+  work: 'speaking and other work',
   title: 'title',
   abstract: 'abstract',
   notes: 'notes',
@@ -328,6 +337,17 @@ function checkCoSpeakers(
   return { coSpeakers };
 }
 
+/** Whether a profile is a LinkedIn one, which is all a speaker's LinkedIn link should be. */
+export const isLinkedIn = (address = '') =>
+  URL.canParse(address) && /(^|\.)linkedin\.com$/i.test(new URL(address).hostname);
+
+/** Text split at its web addresses, so those can be shown as links. */
+export const splitLinks = (text = '') =>
+  text
+    .split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/i)
+    .filter(Boolean)
+    .map((part) => ({ text: part, link: /^https?:\/\//i.test(part) && URL.canParse(part) }));
+
 const isWebAddress = (value: string) => /^https?:\/\/[^\s]+$/i.test(value) && URL.canParse(value);
 
 /**
@@ -349,6 +369,9 @@ export function checkSubmission(
   if (!text.abstract) return { error: 'Write an abstract for your session.' };
   if (!text.name) return { error: 'Enter your name.' };
   if (!text.bio) return { error: 'Write a short bio.' };
+  if (!text.location) return { error: 'Enter where you live: your city, and state or country.' };
+  if (!text.linkedin)
+    return { error: 'Add your LinkedIn profile, or another that shows who you are.' };
   for (const field of Object.keys(PROPOSAL_LIMITS) as TextField[]) {
     if (text[field].length > PROPOSAL_LIMITS[field]) {
       return {
@@ -366,14 +389,16 @@ export function checkSubmission(
   const checked = checkCoSpeakers(input['coSpeakers'], submitterEmail);
   if ('error' in checked) return checked;
   const { coSpeakers } = checked;
-  const { name, bio, company, website, linkedin, title, abstract, notes } = text;
+  const { name, bio, company, website, linkedin, location, work, title, abstract, notes } = text;
   return {
     submitter: {
       name,
       bio,
       ...(company && { company }),
       ...(website && { website }),
-      ...(linkedin && { linkedin }),
+      linkedin,
+      location,
+      ...(work && { work }),
     },
     proposal: {
       title,
@@ -394,10 +419,10 @@ export function proposalState(
   decisions?: SubmitterDecisions | null,
 ): ProposalState {
   if (!stored) return { email, proposals: [] };
-  const { name, bio, company, website, linkedin } = stored;
+  const { name, bio, company, website, linkedin, location, work } = stored;
   return {
     email,
-    submitter: { name, bio, company, website, linkedin },
+    submitter: { name, bio, company, website, linkedin, location, work },
     proposals: Object.entries(stored.talks ?? {})
       .map(([$key, proposal]) => ({
         ...proposal,
