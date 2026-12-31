@@ -54,8 +54,8 @@ Every change reaches `main` through a pull request, reviewed by the other active
    gh pr create --base main --assignee StephenFluin   # or lloydlentz
    ```
 
-6. Once it's approved and merged, the site deploys automatically. There's no staging site, so `main` is
-   production.
+6. Once it's approved and merged, https://2027.devfest.mn deploys automatically. There's no staging site, so
+   once 2027 launches on https://devfest.mn, `main` is production.
 
 ### Tests and CI
 
@@ -81,7 +81,7 @@ browser tests.
 - **Server-side rendering.** Pages are rendered on the server first, then take over in the browser. Code
   that needs the browser (`document`, `window`, scrolling, event listeners) runs in `afterNextRender` or
   `afterRenderEffect`, with `DOCUMENT` injected. Anything that depends on the current time, such as
-  whether the CFP is open, comes from `serverAgreedClock` in `src/app/shared/server-clock.ts`, so the
+  whether the CFP is open, comes from `tickingClock` in `src/app/shared/server-clock.ts`, so the
   server and the browser render the same page.
 - **Minneapolis time.** Every time on the site is Minneapolis time, whatever the time zone of the computer
   running the code. Use the helpers in `src/app/shared/event-data.ts`: `eventUtcOffset`,
