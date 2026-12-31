@@ -75,6 +75,11 @@ const SERVICES = [
   'run',
   'secretmanager',
   'storage',
+  // Browser error reporting (src/app/crashlytics.ts).
+  'clienttelemetry',
+  'firebasecrashlytics',
+  'firebasetelemetry',
+  'firebasetelemetryadmin',
 ];
 
 type Json = any;

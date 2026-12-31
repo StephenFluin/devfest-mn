@@ -192,6 +192,9 @@ in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
    unannounced, volunteer sign-ups closed, no volunteer or survey link, the schedule hidden, and the Sponsor
    link on. Add the other organizers on the Admins page.
 
+9. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
+   Until then, errors in visitors' browsers aren't recorded.
+
 Some things can't be scripted, because they need deciding first:
 
 - The venue, parking, and rooms in `src/environments/environment.ts`.
@@ -511,6 +514,17 @@ setting is saved it has its new-year default.
 - **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
 
 The schedule, Sponsor link, ticket sales and travel time are covered below.
+
+### What appears by itself
+
+The admin menu leaves out pages until there's something to see on them. They still open for anyone with the
+address. The rules are in `src/app/admin/page-stages.ts`:
+
+- **Ticket sales**: once `eventbriteEventId` is set, or while the site sells tickets through Stripe. `/admin`
+  opens on it until the event, and otherwise on Site settings.
+- **Campaigns** and **UTM funnel**: while ticket sales are on.
+- **Rooms** and the public **Schedule** link: once there's a session, published or not.
+- **Feedback** and **Session scores**: from the event day on.
 
 ### Announcing the schedule
 
