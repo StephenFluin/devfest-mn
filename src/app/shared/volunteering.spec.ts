@@ -2,6 +2,7 @@ import { environment } from '../../environments/environment';
 import {
   byStart,
   fillCounts,
+  isVolunteerKey,
   shiftCalendarEvent,
   shiftsOf,
   shiftStarted,
@@ -138,6 +139,21 @@ describe('email lists', () => {
 
   it('key volunteers by email, the same way however it’s typed', () => {
     expect(volunteerKey(' Pat.Lee@Example.com ')).toBe('pat,lee@example,com');
+  });
+
+  it('refuses keys that could point a database request at another path', () => {
+    expect(isVolunteerKey(volunteerKey("pat.o'lee+mn@example.com"))).toBe(true);
+    for (const email of [
+      '%2e%2e/settings%2ejson#',
+      '%2e%2e',
+      'a/b@example.com',
+      'a?b@example.com',
+      'a#b@example.com',
+      'a\\b@example.com',
+      '',
+    ]) {
+      expect(isVolunteerKey(volunteerKey(email))).toBe(false);
+    }
   });
 });
 

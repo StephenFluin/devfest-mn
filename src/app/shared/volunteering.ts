@@ -55,6 +55,15 @@ export function volunteerKey(email: string) {
   return email.trim().toLowerCase().replace(/\./g, ',');
 }
 
+/**
+ * Whether a volunteer key is safe to put in a database address. Characters that mean something in
+ * a URL (or that the database refuses in keys) could point a request at another path, such as
+ * "%2e%2e/settings%2ejson#".
+ */
+export function isVolunteerKey(key: string) {
+  return /^[^\s/\\?#%$[\]]{1,254}$/.test(key);
+}
+
 /** The most Volunteers one Shift can need, which the database rules also check. */
 export const MAX_NEEDED = 200;
 

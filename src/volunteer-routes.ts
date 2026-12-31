@@ -4,6 +4,7 @@ import { icsFile } from './app/shared/calendar';
 import type { Settings } from './app/shared/data.service';
 import {
   fillCounts,
+  isVolunteerKey,
   type Shift,
   shiftCalendarEvent,
   shiftStarted,
@@ -69,6 +70,12 @@ async function signedIn(req: Request, res: Response): Promise<Volunteer | undefi
     return undefined;
   }
   const key = volunteerKey(email);
+  // The email isn't verified yet, and the read below is what verifies it, so it must not be able to
+  // redirect that read to a path anyone can read.
+  if (!isVolunteerKey(key)) {
+    res.status(401).json({ error: 'Sign in with Google again' });
+    return undefined;
+  }
   const response = await userDatabase(idToken)(`${base}/volunteerProfiles/${key}`);
   if (response.status !== 200) {
     res.status(401).json({ error: 'Sign in with Google again' });
