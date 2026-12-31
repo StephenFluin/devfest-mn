@@ -106,11 +106,12 @@ export class TicketThanksComponent {
     try {
       const response = await fetch(`/api/tickets/order/${encodeURIComponent(id)}`);
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? 'Something went wrong.');
+      if (!response.ok) throw new Error(result.error ?? 'Something went wrong');
       this.order.set(result);
       trackSitePurchase(id, result.totalCents);
     } catch (error) {
-      this.error.set(error instanceof Error ? `${error.message}.` : 'Something went wrong.');
+      const message = error instanceof Error ? error.message : 'Something went wrong';
+      this.error.set(`${message}.`);
     }
   }
 }

@@ -215,19 +215,28 @@ export function addStripeRoutes(app: Express) {
         return;
       }
       const attribution = cleanAttribution(req.body?.attribution);
-      const session = await stripe<{ url: string }>(
-        'checkout/sessions',
-        checkoutSessionParams({
-          cart,
-          types: environment.ticketTypes,
-          attribution,
-          siteUrl: process.env['STRIPE_RETURN_BASE'] ?? environment.siteUrl,
-          year,
-          eventName,
-          automaticTax: env('STRIPE_AUTOMATIC_TAX') === 'true',
-          promotionCodeId: await promotionCodeId(attribution.promo),
-        }),
-      );
+      const createSession = (promotionCodeId?: string) =>
+        stripe<{ url: string }>(
+          'checkout/sessions',
+          checkoutSessionParams({
+            cart,
+            types: environment.ticketTypes,
+            attribution,
+            siteUrl: process.env['STRIPE_RETURN_BASE'] ?? environment.siteUrl,
+            year,
+            eventName,
+            automaticTax: env('STRIPE_AUTOMATIC_TAX') === 'true',
+            promotionCodeId,
+          }),
+        );
+      const promotion = await promotionCodeId(attribution.promo);
+      const session = await createSession(promotion).catch((error) => {
+        // Stripe refuses a code this order doesn't qualify for (a minimum, say). The browser
+        // remembers the code for 30 days, so don't let it stop the buyer paying.
+        if (!promotion) throw error;
+        console.warn('Checking out without the promo code:', error);
+        return createSession();
+      });
       res.json({ url: session.url });
     } catch (error) {
       console.error('Error starting checkout:', error);

@@ -32,13 +32,14 @@ import { checkoutOrigin } from './checkout-origin';
             }
           </div>
           <span class="price">{{ dollars(ticket.cents) }}</span>
-          <select
-            [id]="'quantity-' + ticket.type.id"
-            [value]="quantities()[ticket.type.id] ?? 0"
-            (change)="setQuantity(ticket.type, $event)"
-          >
+          <select [id]="'quantity-' + ticket.type.id" (change)="setQuantity(ticket.type, $event)">
             @for (quantity of quantityChoices; track quantity) {
-              <option [value]="quantity">{{ quantity }}</option>
+              <option
+                [value]="quantity"
+                [selected]="quantity === (quantities()[ticket.type.id] ?? 0)"
+              >
+                {{ quantity }}
+              </option>
             }
           </select>
         </div>
@@ -55,7 +56,7 @@ import { checkoutOrigin } from './checkout-origin';
       </button>
       <p class="note">
         @if (promo) {
-          Your code {{ promo }} is applied on the next page.
+          If your code {{ promo }} is valid for this order, it's applied on the next page.
         } @else {
           Have a promo code? Enter it on the next page.
         }
