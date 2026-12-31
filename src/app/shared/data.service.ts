@@ -158,10 +158,6 @@ export interface Settings {
    * the CFP is announced.
    */
   cfpCloses?: string;
-  /** Where speakers submit a session. */
-  cfpLink?: string;
-  /** The volunteer sign-up page; the site invites volunteers only while it's set. */
-  volunteerLink?: string;
   /** The attendee survey, linked on the home page on the day of the event. */
   surveyLink?: string;
 }
@@ -269,10 +265,6 @@ export class DataService {
   cfpCloses = computed(() => this.settings().cfpCloses);
   /** The call for speakers' open date (YYYY-MM-DD), if set. */
   cfpOpens = computed(() => this.settings().cfpOpens);
-  /** Where speakers submit a session, if set. */
-  cfpLink = computed(() => this.settings().cfpLink);
-  /** The volunteer sign-up page, or undefined until sign-ups open. */
-  volunteerLink = computed(() => this.settings().volunteerLink);
   /** The attendee survey, or undefined until there is one. */
   surveyLink = computed(() => this.settings().surveyLink);
 

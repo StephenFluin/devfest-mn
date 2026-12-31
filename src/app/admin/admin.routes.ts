@@ -51,6 +51,11 @@ export const AdminRoutes: Routes = [
                   import('./speaker-planning.component').then((m) => m.SpeakerPlanningComponent),
               },
               {
+                path: 'proposals',
+                loadComponent: () =>
+                  import('./proposals.component').then((m) => m.ProposalsComponent),
+              },
+              {
                 path: 'edit-log',
                 loadComponent: () => import('./edit-log.component').then((m) => m.EditLogComponent),
               },

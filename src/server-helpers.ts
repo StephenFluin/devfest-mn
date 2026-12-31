@@ -1,4 +1,5 @@
 import type { Request, Response as ExpressResponse } from 'express';
+import { isVolunteerKey, volunteerKey } from './app/shared/volunteering';
 import { environment } from './environments/environment';
 import { googleAccessToken } from './google-credentials';
 
@@ -49,6 +50,47 @@ export function userDatabase(idToken: string): DatabaseFetch {
       init,
     );
   };
+}
+
+/** The unverified claims of a Firebase ID token; signedInPerson has the database check them. */
+function tokenEmail(idToken: string): string | undefined {
+  try {
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString());
+    return typeof payload.email === 'string' ? payload.email : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The person signed in with Google, and their own record at `path(key)`, or undefined after
+ * answering 401. The path must be one the rules let only that verified email (and admins) read, so
+ * a read with the caller's token both proves the token is genuine and gets their record.
+ */
+export async function signedInPerson<T>(
+  req: Request,
+  res: ExpressResponse,
+  path: (key: string) => string,
+): Promise<{ email: string; key: string; record: T | null } | undefined> {
+  const idToken = bearerToken(req);
+  const email = idToken && tokenEmail(idToken);
+  if (!email) {
+    res.status(401).json({ error: 'Sign in with Google first' });
+    return undefined;
+  }
+  const key = volunteerKey(email);
+  // The email isn't verified yet, and the read below is what verifies it, so it must not be able to
+  // redirect that read to a path anyone can read.
+  if (!isVolunteerKey(key)) {
+    res.status(401).json({ error: 'Sign in with Google again' });
+    return undefined;
+  }
+  const response = await userDatabase(idToken)(path(key));
+  if (response.status !== 200) {
+    res.status(401).json({ error: 'Sign in with Google again' });
+    return undefined;
+  }
+  return { email, key, record: await response.json() };
 }
 
 /** Only admins can read /admin, so reading it doubles as the permission check. */

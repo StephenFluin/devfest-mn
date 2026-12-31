@@ -4,7 +4,6 @@ import { icsFile } from './app/shared/calendar';
 import type { Settings } from './app/shared/data.service';
 import {
   fillCounts,
-  isVolunteerKey,
   type Shift,
   shiftCalendarEvent,
   shiftStarted,
@@ -13,7 +12,6 @@ import {
   signUpProblem,
   volunteerDetails,
   type VolunteerDetails,
-  volunteerKey,
   type VolunteerProfile,
   type VolunteerRole,
   volunteerSignUpsOpenAt,
@@ -26,7 +24,7 @@ import {
   rateLimiter,
   readJson,
   serviceDatabase,
-  userDatabase,
+  signedInPerson,
 } from './server-helpers';
 
 /**
@@ -40,48 +38,21 @@ import {
 const base = `devfest${environment.year}`;
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Who's calling, from their ID token, checked by the database itself (see signedIn). */
+/** Who's calling, from their ID token, checked by the database itself (see signedInPerson). */
 interface Volunteer {
   email: string;
   key: string;
   profile: VolunteerProfile | null;
 }
 
-/** The unverified claims of a Firebase ID token; signedIn has the database check them. */
-function tokenEmail(idToken: string): string | undefined {
-  try {
-    const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString());
-    return typeof payload.email === 'string' ? payload.email : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The signed-in Volunteer, or undefined after answering 401. The rules let a Google-verified
- * email read its own profile, so a read with the caller's token both proves the token is genuine
- * and gets their details.
- */
+/** The signed-in Volunteer, or undefined after answering 401. */
 async function signedIn(req: Request, res: Response): Promise<Volunteer | undefined> {
-  const idToken = bearerToken(req);
-  const email = idToken && tokenEmail(idToken);
-  if (!email) {
-    res.status(401).json({ error: 'Sign in with Google first' });
-    return undefined;
-  }
-  const key = volunteerKey(email);
-  // The email isn't verified yet, and the read below is what verifies it, so it must not be able to
-  // redirect that read to a path anyone can read.
-  if (!isVolunteerKey(key)) {
-    res.status(401).json({ error: 'Sign in with Google again' });
-    return undefined;
-  }
-  const response = await userDatabase(idToken)(`${base}/volunteerProfiles/${key}`);
-  if (response.status !== 200) {
-    res.status(401).json({ error: 'Sign in with Google again' });
-    return undefined;
-  }
-  return { email, key, profile: await response.json() };
+  const person = await signedInPerson<VolunteerProfile>(
+    req,
+    res,
+    (key) => `${base}/volunteerProfiles/${key}`,
+  );
+  return person && { email: person.email, key: person.key, profile: person.record };
 }
 
 /** The server's own database access, or undefined after answering 503 (see serviceDatabase). */

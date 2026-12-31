@@ -31,7 +31,7 @@ const DEFINITIONS = {
   engaged:
     'A visit that stayed on a page for 10 seconds while it was visible, viewed a second page, bought tickets, or clicked through to the call for papers form.',
   sales: 'A visit that completed at least one Eventbrite ticket order on the site.',
-  cfp: 'A visit that clicked through to the external call for papers form.',
+  cfp: 'A visit that clicked through to the session submission form.',
   credit:
     'Visits are credited to the last UTM campaign the visitor arrived from in the past 30 days (the same credit Eventbrite checkout gets). Without one, they go to the site that linked to them (medium "referral"), or to "(direct)".',
 };

@@ -4,9 +4,9 @@ import type { TicketType } from '../app/shared/ticketing';
  * Settings fixed at build time. Changing one takes a deploy.
  *
  * Settings admins change during the year live in the database instead, on the admin Site settings
- * page (/admin/settings): the event date, the preview banner, the call for speakers' dates and form (cfpOpens, cfpCloses, cfpLink),
- * ticket sales (showRegister), the volunteer sign-up and survey links, announcing the schedule, the
- * Sponsor link, and the travel time between talks. Rooms are edited at /admin/rooms.
+ * page (/admin/settings): the event date, the preview banner, the call for speakers' dates
+ * (cfpOpens, cfpCloses), ticket sales (showRegister), volunteer sign-ups, the survey link,
+ * announcing the schedule, the Sponsor link, and the travel time between talks. Rooms are edited at /admin/rooms.
  *
  * What stays here, and why:
  * - firebaseConfig: the site needs it to reach the database, so it can't be stored there.

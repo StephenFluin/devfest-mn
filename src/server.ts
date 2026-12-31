@@ -36,6 +36,7 @@ import { UntypedJson } from './app/shared/untyped-json';
 import { BurndownOrder, discountKey, DiscountUsage, PROMO_CODE } from './app/shared/campaign';
 import { addCampaignRoutes } from './campaign-routes';
 import { addLlmsRoutes } from './llms-routes';
+import { addProposalRoutes } from './proposal-routes';
 import { addVolunteerRoutes, sendShiftCalendar } from './volunteer-routes';
 import { volunteerSignUpsOpenAt } from './app/shared/volunteering';
 import { addStripeRoutes } from './stripe-routes';
@@ -1097,6 +1098,7 @@ addVisitAnalytics(app);
 addCampaignRoutes(app);
 addLlmsRoutes(app);
 addVolunteerRoutes(app);
+addProposalRoutes(app);
 addStripeRoutes(app);
 
 /**

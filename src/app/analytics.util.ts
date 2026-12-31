@@ -51,7 +51,7 @@ export function trackSitePurchase(orderId: string, totalCents: number) {
   }
 }
 
-/** A click through to the external call for papers form. */
+/** A click on Submit Your Session, through to the submission form. */
 export function trackCfpClick() {
   trackVisitCfp();
   window.gtag?.('event', 'cfp_click', { event_label: 'Call for Papers' });

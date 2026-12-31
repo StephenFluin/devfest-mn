@@ -14,8 +14,7 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 /** Settings saved as text: dates (YYYY-MM-DD) and links. */
-type TextSetting =
-  'eventDate' | 'cfpOpens' | 'cfpCloses' | 'cfpLink' | 'volunteerLink' | 'surveyLink';
+type TextSetting = 'eventDate' | 'cfpOpens' | 'cfpCloses' | 'surveyLink';
 
 /** The longest link the database rules accept. */
 const MAX_LINK_LENGTH = 2048;
@@ -26,7 +25,7 @@ const isLink = (value: string) =>
 
 /**
  * The site-wide settings admins change without a deploy: the event date, the preview banner, the call
- * for speakers, volunteer sign-ups (here, or on another site), announcing the schedule, taking down
+ * for speakers, volunteer sign-ups, announcing the schedule, taking down
  * the Sponsor link for the day of the event, ticket sales, the travel time between back-to-back
  * talks, and the attendee survey. Also where non-admins land, to be told they aren't one yet.
  */
@@ -132,15 +131,11 @@ const isLink = (value: string) =>
               </p>
             }
           }
-          @if (ds.cfpCloses() && !ds.cfpLink()) {
-            <p class="error">
-              Add the submission form, or the Submit buttons on the call for speakers page won't go
-              anywhere.
-            </p>
-          }
           <p class="muted">
             The open date is shown on the <a routerLink="/speaker-cfp">call for speakers page</a>.
-            Clear the close date for a new year until its call for speakers is announced.
+            People submit sessions on this site, and they show up in
+            <a routerLink="/admin/proposals">Proposals</a>. Clear the close date for a new year
+            until its call for speakers is announced.
           </p>
         </div>
         <div class="fields">
@@ -162,47 +157,7 @@ const isLink = (value: string) =>
               (change)="setText('cfpCloses', $event)"
             />
           </mat-form-field>
-          <mat-form-field class="link" subscriptSizing="dynamic">
-            <mat-label>Submission form</mat-label>
-            <input
-              matInput
-              type="url"
-              placeholder="https://forms.gle/…"
-              [value]="ds.cfpLink() ?? ''"
-              (change)="setText('cfpLink', $event)"
-            />
-          </mat-form-field>
         </div>
-      </section>
-
-      <section class="card setting" aria-labelledby="volunteer-link-heading">
-        <div>
-          <h3 id="volunteer-link-heading">Volunteer sign-ups on another site</h3>
-          @if (!ds.volunteerLink()) {
-            <p><strong>Not used.</strong> There's no link to a sign-up page on another site.</p>
-          } @else if (volunteerSignUpsOpen()) {
-            <p>
-              <strong>Not showing.</strong> Sign-ups are open on this site, so its pages link to
-              <a routerLink="/volunteer">/volunteer</a> instead.
-            </p>
-          } @else {
-            <p>
-              <strong>Open.</strong> The home page, the tickets page and the call for speakers page
-              link to the sign-up page.
-            </p>
-          }
-          <p class="muted">Clear the link to stop using it.</p>
-        </div>
-        <mat-form-field class="link" subscriptSizing="dynamic">
-          <mat-label>Sign-up page</mat-label>
-          <input
-            matInput
-            type="url"
-            placeholder="https://signup.com/…"
-            [value]="ds.volunteerLink() ?? ''"
-            (change)="setText('volunteerLink', $event)"
-          />
-        </mat-form-field>
       </section>
 
       <section class="card setting" aria-labelledby="schedule-heading">

@@ -3,15 +3,17 @@ import { Session } from '../shared/data.service';
 import { useEventDate } from '../shared/event-date';
 import {
   adminStartPage,
+  cfpAnnounced,
   eventHasCome,
   hasSessions,
   hasTicketSales,
   sellingTickets,
 } from './page-stages';
 
-const data = ({ selling = false, stripe = false, sessions = 0 } = {}) => ({
+const data = ({ selling = false, stripe = false, sessions = 0, cfpCloses = '' } = {}) => ({
   showRegister: signal(selling),
   sellsWithStripe: signal(stripe),
+  cfpCloses: signal(cfpCloses),
   schedule: signal(Array.from({ length: sessions }, () => ({}) as Session)),
 });
 
@@ -33,6 +35,11 @@ describe('when admin pages join the menu', () => {
   it('shows campaigns and the UTM funnel while tickets are on sale', () => {
     expect(sellingTickets(data({ selling: true }))).toBe(true);
     expect(sellingTickets(data())).toBe(false);
+  });
+
+  it('shows proposals once the call for speakers has a close date', () => {
+    expect(cfpAnnounced(data())).toBe(false);
+    expect(cfpAnnounced(data({ cfpCloses: '2027-10-01' }))).toBe(true);
   });
 
   it('shows rooms and the schedule once there is a session', () => {

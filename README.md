@@ -189,7 +189,7 @@ in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
 8. **Set up the year** on the admin's Site settings page (see
    [Site settings through the year](#site-settings-through-the-year)), starting with the event date. A new year
    starts with the date to be announced, the preview banner on, ticket sales off, the call for speakers
-   unannounced, volunteer sign-ups closed, no volunteer or survey link, the schedule hidden, and the Sponsor
+   unannounced, volunteer sign-ups closed, no survey link, the schedule hidden, and the Sponsor
    link on. Add the other organizers on the Admins page.
 
 9. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
@@ -378,9 +378,8 @@ database.
 ## UTM funnel
 
 The admin UTM funnel page (`/admin/utm-funnel`) tables visits, engaged visits, ticket sales, and clicks through
-to the external CFP form by UTM source,
-medium, and campaign. A visit is credited to the last campaign the visitor arrived from in the past 30 days
-(the same attribution passed to Eventbrite checkout), or to the linking site when there's no campaign.
+to the session submission form by UTM source, medium, and campaign. A visit is credited to the last campaign
+the visitor arrived from in the past 30 days (the same attribution passed to Eventbrite checkout), or to the linking site when there's no campaign.
 
 The site records this itself rather than through Google Analytics. The browser sends small events to
 `/api/visit` (`src/app/visit-tracker.ts`), and the server writes them to `analytics/<year>/sessions`
@@ -505,12 +504,11 @@ page needs the database rules deployed (see
 [How the site is built and deployed](#how-the-site-is-built-and-deployed)) once per year's project. Until a
 setting is saved it has its new-year default.
 
-- **Call for speakers** (`cfpOpens`, `cfpCloses`, `cfpLink`): the open and close dates and the submission form.
-  The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
-  then closes by itself. Leave the close date empty until the year's call for speakers is announced.
+- **Call for speakers** (`cfpOpens`, `cfpCloses`): the open and close dates. The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
+  then closes by itself. Leave the close date empty until the year's call for speakers is announced. People
+  submit sessions on the site (see [Managing the call for speakers](#managing-the-call-for-speakers)).
 - **Volunteer sign-ups** (`volunteerSignUpsOpen`): links the site to `/volunteer` (see
-  [Managing volunteers](#managing-volunteers)). While it's off, the site links to the sign-up page on another
-  site (`volunteerLink`) if one is set, and otherwise says sign-ups are coming soon.
+  [Managing volunteers](#managing-volunteers)). While it's off, the site says sign-ups are coming soon.
 - **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
 
 The schedule, Sponsor link, ticket sales and travel time are covered below.
@@ -522,6 +520,7 @@ address. The rules are in `src/app/admin/page-stages.ts`:
 
 - **Ticket sales**: once `eventbriteEventId` is set, or while the site sells tickets through Stripe. `/admin`
   opens on it until the event, and otherwise on Site settings.
+- **Proposals**: once the call for speakers has a close date.
 - **Campaigns** and **UTM funnel**: while ticket sales are on.
 - **Rooms** and the public **Schedule** link: once there's a session, published or not.
 - **Feedback** and **Session scores**: from the event day on.
@@ -582,6 +581,29 @@ Two things happen by themselves, with nothing to switch:
 Read reviews in the admin under **Feedback** (`/admin/reports`: every rating and comment, by session) and
 **Session scores** (`/admin/session-report`: sessions ranked by their averages). A rating an attendee skipped or
 cleared is left out of that average rather than counted as zero.
+
+### Managing the call for speakers
+
+Set a close date on Site settings (`/admin/settings`) to open the call for speakers. While it's open, people
+submit sessions at `/speaker-cfp/submit`. It takes a Google sign-in, so they can come back to change or withdraw
+what they sent until submissions close, and still read it afterwards. One person can submit up to 20 sessions.
+
+Open **Proposals** at `/admin/proposals` to decide on them:
+
+- **Accept** adds an unpublished speaker and an unpublished session, filled in from the proposal, and a private
+  speaker link. A person's later proposals go to the same speaker, and so do those of someone you'd already
+  invited at that email. Then open the speaker to email their invite.
+- **Decline** only marks it. **Move back to undecided** undoes that.
+- Neither tells the submitter anything. **Copy emails** copies the addresses of everyone shown, to paste into Bcc.
+- Edits a submitter makes after you accept stay on the proposal. They don't change the speaker or session.
+- A proposal its submitter withdrew stays under **Withdrawn**, with a link to its session if it had been accepted.
+
+Submissions go through the server (`src/proposal-routes.ts`), which checks that the call for speakers is open and
+saves with its own service account. So with `npm start` locally, submitting fails unless
+`FIREBASE_DATABASE_EMULATOR_HOST` points at the Realtime Database emulator. The data lives at
+`devfest<year>/proposals`, which only admins and each submitter (their own) can read, and
+`devfest<year>/proposalDecisions`, which only admins can. This needs the database rules deployed (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
 ### Managing volunteers
 

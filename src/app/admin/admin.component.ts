@@ -6,7 +6,13 @@ import { AuthService } from '../realtime-data/auth.service';
 import { DataService } from '../shared/data.service';
 import { environment } from '../../environments/environment';
 import { tickingClock } from '../shared/server-clock';
-import { eventHasCome, hasSessions, hasTicketSales, sellingTickets } from './page-stages';
+import {
+  cfpAnnounced,
+  eventHasCome,
+  hasSessions,
+  hasTicketSales,
+  sellingTickets,
+} from './page-stages';
 
 interface NavLink {
   path: string;
@@ -32,6 +38,7 @@ const NAV: { label: string; links: NavLink[] }[] = [
   {
     label: 'Program',
     links: [
+      { path: '/admin/proposals', label: 'Proposals', shown: cfpAnnounced },
       { path: '/admin/sessions', label: 'Session planning' },
       { path: '/admin/speakers', label: 'Speaker planning' },
       { path: '/admin/edit-log', label: 'Edit log' },

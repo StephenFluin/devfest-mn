@@ -11,6 +11,7 @@ interface StageData {
   showRegister: () => boolean;
   sellsWithStripe: () => boolean;
   schedule: () => Session[];
+  cfpCloses: () => string | undefined;
 }
 
 /** Midnight in Minneapolis at the start of the event day. */
@@ -18,6 +19,9 @@ export const eventDayStart = () => Date.parse(`${eventDate()}T00:00:00${eventUtc
 
 /** From the event day on: attendees can only review sessions once they start. */
 export const eventHasCome = (now: number) => now >= eventDayStart();
+
+/** Once the call for speakers has a close date, which is what opens it, and after it closes. */
+export const cfpAnnounced = (ds: StageData) => !!ds.cfpCloses();
 
 /** Once there's a session, published or not, to put in a room and on the schedule. */
 export const hasSessions = (ds: StageData) => ds.schedule().length > 0;

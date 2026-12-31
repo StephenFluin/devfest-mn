@@ -27,6 +27,20 @@ _Avoid_: Registration, booking, RSVP
 An organizer who manages the site's data, including Roles, Shifts and Sign-ups.
 _Avoid_: Organizer (in the site's own language), moderator
 
+## Call for speakers
+
+**Proposal**:
+A session someone submitted to the call for speakers, with its title, abstract, length, and notes. Accepting it
+makes a speaker and a session; the Proposal itself never appears on the site.
+_Avoid_: Application, paper, talk (until it's accepted)
+
+**Submitter**:
+A person who has sent at least one Proposal. They become a speaker only once an Admin accepts one.
+_Avoid_: Applicant, speaker
+
+**Decision**:
+What an Admin chose for a Proposal: accepted or declined. Submitters can't see it on the site.
+
 ## Speakers
 
 **Speaker link**:

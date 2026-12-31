@@ -37,7 +37,7 @@
       </p>
 
       <p style="margin: 40px 0 8px; text-align: center">
-        <a class="cta all-caps" [href]="ds.cfpLink()" (click)="trackCfpClick()"
+        <a class="cta all-caps" routerLink="/speaker-cfp/submit" (click)="trackCfpClick()"
           >Submit Your Session</a
         >
       </p>
@@ -184,9 +184,11 @@
       <h2>How to Submit</h2>
 
       <p>
-        Your submission will ask for a brief bio, a proposed session title, a 200-300 word abstract
-        (including your desired session length / format), and any relevant links to your work, such
-        as blog posts, articles, GitHub repositories, or past sessions.
+        <a routerLink="/speaker-cfp/submit" (click)="trackCfpClick()">Submit your session</a> on
+        this site, after signing in with Google. We'll ask for a brief bio, a proposed session
+        title, a 200-300 word abstract, your desired session length, and any relevant links to your
+        work, such as blog posts, articles, GitHub repositories, or past sessions. You can submit
+        more than one session, and change or withdraw them until submissions close.
       </p>
 
       <p>Some tips for writing a successful proposal:</p>
@@ -231,8 +233,6 @@
         (just don't use this to submit a proposal). Interested in volunteering instead?
         @if (volunteerSignUpsOpen()) {
           <a routerLink="/volunteer">Pick a volunteer shift</a>.
-        } @else if (ds.volunteerLink(); as volunteerLink) {
-          Sign up through our <a [href]="volunteerLink">volunteer sign up</a>.
         } @else {
           We'll open volunteer sign-ups closer to the event. Email
           <a [href]="'mailto:' + environment.contactEmail + '?subject=Volunteering'">{{
@@ -243,7 +243,7 @@
       </p>
 
       <p style="margin: 40px 0 8px; text-align: center">
-        <a class="cta all-caps" [href]="ds.cfpLink()" (click)="trackCfpClick()"
+        <a class="cta all-caps" routerLink="/speaker-cfp/submit" (click)="trackCfpClick()"
           >Submit Your Session</a
         >
       </p>
@@ -260,6 +260,10 @@
     <p>
       The speaker CFP is currently closed. If you have any questions, please contact us at
       <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a>.
+      @if (cfp() === 'closed') {
+        Already submitted a session?
+        <a routerLink="/speaker-cfp/submit">See what you sent us</a>.
+      }
     </p>
   }
 </div>
