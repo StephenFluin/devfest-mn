@@ -71,7 +71,7 @@
     }
 
     <p class="profile-when">
-      {{ environment.eventDateDisplay }} at {{ environment.venueName }}, Minneapolis.
+      {{ eventDateDisplay() }} at {{ environment.venueName }}, Minneapolis.
       @if (ticketsOnSale()) {
         <a class="button" routerLink="/tickets">Get tickets</a>
       }

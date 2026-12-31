@@ -9,6 +9,7 @@ import { ticketsOnSale } from '../shared/tickets-on-sale';
 import { inviteLink, sendInviteEmail } from '../speaker-invite/invite-email';
 import { slugify } from '../shared/slug';
 import { SpeakerManagementComponent } from './speaker-management.component';
+import { eventDateDisplay } from '../shared/event-date';
 
 @Component({
   templateUrl: './speakers.component.html',
@@ -24,6 +25,7 @@ export class SpeakersComponent {
   publishedCount = computed(() => this.speakers().filter((speaker) => speaker.published).length);
   slugify = slugify;
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
   ticketsOnSale = ticketsOnSale();
   publication = signal<'all' | 'published' | 'unpublished'>('all');
 
@@ -95,7 +97,7 @@ export class SpeakersComponent {
           ? `${names.slice(0, 3).join(', ')} and more`
           : names.join(', ').replace(/, ([^,]*)$/, ' and $1');
       meta.setDescription(
-        `Meet the speakers at DevFestMN ${environment.year}, ${environment.eventDateDisplay} in Minneapolis, including ${listed}.`,
+        `Meet the speakers at DevFestMN ${environment.year}, ${eventDateDisplay()} in Minneapolis, including ${listed}.`,
       );
     });
   }

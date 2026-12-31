@@ -24,6 +24,7 @@ import { createMailer } from './mailer';
 import { publicDatabase, rateLimiter, readJson, serviceDatabase } from './server-helpers';
 import { svgToPng } from './speaker-card';
 import { verifyStripeSignature } from './stripe-signature';
+import { eventDateDisplay } from './app/shared/event-date';
 
 /**
  * Ticket sales through Stripe Checkout (https://docs.stripe.com/payments/checkout), in place of
@@ -147,7 +148,7 @@ export function addStripeRoutes(app: Express) {
           ...confirmationEmail(saved, {
             siteUrl: environment.siteUrl,
             eventName,
-            eventDateDisplay: environment.eventDateDisplay,
+            eventDateDisplay: eventDateDisplay(),
             venueName: environment.venueName,
             venueAddress: environment.venueAddress,
             types,

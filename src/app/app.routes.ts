@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 import AdminRoutes from './admin/admin.routes';
 import { confirmLeavingUnsaved } from './shared/unsaved-changes';
 
@@ -38,8 +39,7 @@ export const MainRoutes: Routes = [
       import('./volunteer/volunteer.component').then((m) => m.VolunteerComponent),
     data: {
       title: 'Volunteer',
-      description:
-        'Volunteer at DevFestMN 2026: pick a shift helping set up, check people in, or clean up.',
+      description: `Volunteer at DevFestMN ${environment.year}: pick a shift helping set up, check people in, or clean up.`,
     },
   },
   {
@@ -52,8 +52,7 @@ export const MainRoutes: Routes = [
     loadComponent: () => import('./content/sponsors.component').then((m) => m.SponsorsComponent),
     data: {
       title: 'Sponsors',
-      description:
-        'Sponsor DevFestMN 2026 and put your company in front of hundreds of Twin Cities developers, designers, and tech leaders.',
+      description: `Sponsor DevFestMN ${environment.year} and put your company in front of hundreds of Twin Cities developers, designers, and tech leaders.`,
     },
   },
   {
@@ -62,8 +61,7 @@ export const MainRoutes: Routes = [
       import('./content/speaker-cfp.component').then((m) => m.SpeakerCfpComponent),
     data: {
       title: 'Speaker Call for Papers',
-      description:
-        'Submit a session for DevFestMN 2026. We want sessions on AI and agents, Google technologies, web, mobile, cloud, security, and careers from speakers of every experience level.',
+      description: `Submit a session for DevFestMN ${environment.year}. We want sessions on AI and agents, Google technologies, web, mobile, cloud, security, and careers from speakers of every experience level.`,
     },
   },
   {
@@ -98,7 +96,7 @@ export const MainRoutes: Routes = [
         loadComponent: () => import('./main/speakers.component').then((m) => m.SpeakersComponent),
         data: {
           title: 'Speakers',
-          description: 'Meet the speakers at DevFestMN 2026.',
+          description: `Meet the speakers at DevFestMN ${environment.year}.`,
         },
       },
       {
@@ -112,7 +110,7 @@ export const MainRoutes: Routes = [
         loadComponent: () => import('./main/schedule.component').then((m) => m.ScheduleComponent),
         data: {
           title: 'Schedule',
-          description: 'The full session schedule for DevFestMN 2026.',
+          description: `The full session schedule for DevFestMN ${environment.year}.`,
         },
       },
       {

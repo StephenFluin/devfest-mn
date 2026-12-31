@@ -172,7 +172,7 @@ describe('confirmationMatches', () => {
   it('compares start times as instants, whether or not they were saved with an offset', () => {
     expect(
       confirmationMatches(
-        { ...slot, startTime: `2026-10-08T10:00:00${eventUtcOffset}` },
+        { ...slot, startTime: `2026-10-08T10:00:00${eventUtcOffset()}` },
         scheduled,
       ),
     ).toBe(true);

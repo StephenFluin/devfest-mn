@@ -99,6 +99,41 @@ a:hover {
   margin: 32px 0;
 }
 
+/*
+ * "This is a preview", above the header on every page while admins have it switched on. The header is
+ * fixed on wide screens, so the banner is too, and the page moves down by its height.
+ */
+#preview-banner {
+  position: fixed;
+  top: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--preview-banner-height);
+  padding: 0 16px;
+  background: #ffd54f;
+  color: #222;
+  font-size: 14px;
+  line-height: var(--preview-banner-height);
+  text-align: center;
+}
+
+.with-preview-banner {
+  --preview-banner-height: 36px;
+}
+
+.with-preview-banner #header-bar {
+  top: var(--preview-banner-height);
+}
+
+.with-preview-banner .routeContainer {
+  margin-top: calc(72px + var(--preview-banner-height));
+}
+
+.with-preview-banner section[id] {
+  scroll-margin-top: calc(80px + var(--preview-banner-height));
+}
+
 /* Header Bar */
 
 #header-bar {
@@ -1515,6 +1550,22 @@ button.button.warn {
   #header-bar {
     flex-direction: column;
     position: relative;
+  }
+
+  /* The header scrolls away on phones, and the banner with it, on as many lines as it needs. */
+  #preview-banner {
+    position: relative;
+    height: auto;
+    padding: 8px 16px;
+    line-height: 1.4;
+  }
+
+  .with-preview-banner #header-bar {
+    top: 0;
+  }
+
+  .with-preview-banner .routeContainer {
+    margin-top: 0;
   }
 
   /* One wrapping row of links under the logo, so the page starts near the top of the screen. */

@@ -9,6 +9,7 @@
 // The user has to sign out and back in (or wait up to an hour) before the new claim takes effect.
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { environment } from '../src/environments/environment.ts';
 
 const [email, flag] = process.argv.slice(2);
 if (!email) {
@@ -16,7 +17,10 @@ if (!email) {
   process.exit(1);
 }
 
-initializeApp({ credential: applicationDefault(), projectId: 'devfestmn-2026' });
+initializeApp({
+  credential: applicationDefault(),
+  projectId: environment.firebaseConfig.projectId,
+});
 const auth = getAuth();
 const user = await auth.getUserByEmail(email);
 const { admin, ...otherClaims } = user.customClaims ?? {};

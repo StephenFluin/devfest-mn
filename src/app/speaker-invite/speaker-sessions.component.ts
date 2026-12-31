@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { environment } from '../../environments/environment';
 import { DataService, Session } from '../shared/data.service';
 import { formatMinnesotaTime, sessionEnd } from '../shared/event-data';
 import { tickingClock } from '../shared/server-clock';
@@ -9,6 +8,7 @@ import { MAX_SLIDES_URL, slidesUrl } from '../shared/slides';
 import { formChanged, mergeDraftList } from '../shared/unsaved-changes';
 import { isSessionTitleLocked, SESSION_LIMITS } from './speaker-session-edit';
 import { ConfirmationState, SessionChecklist, SpeakerChecklist } from './speaker-checklist';
+import { eventDateDisplay } from '../shared/event-date';
 
 /**
  * An invited speaker's sessions on their edit page. They can change each session's title,
@@ -130,7 +130,7 @@ import { ConfirmationState, SessionChecklist, SpeakerChecklist } from './speaker
             <dt>When and where</dt>
             <dd>
               @if (ds.showSchedule() && session.startTime) {
-                {{ ds.customDateFormatter(session.startTime) }}, {{ eventDate
+                {{ ds.customDateFormatter(session.startTime) }}, {{ eventDate()
                 }}{{ session.room ? ' in ' + session.room : '' }}
               } @else {
                 We'll let you know once the schedule is published.
@@ -286,7 +286,7 @@ export class SpeakerSessionsComponent {
   readonly checklist = input<SpeakerChecklist>();
 
   readonly limits = SESSION_LIMITS;
-  readonly eventDate = environment.eventDateDisplay;
+  readonly eventDate = eventDateDisplay;
   readonly maxSlidesUrl = MAX_SLIDES_URL;
 
   saving = signal<string | undefined>(undefined);
@@ -379,7 +379,7 @@ export class SpeakerSessionsComponent {
     const saved = this.saved(session);
     const end = this.end(session);
     const time = formatMinnesotaTime(saved.startTime) + (end ? `–${formatMinnesotaTime(end)}` : '');
-    return `${this.eventDate} · ${time} · ${saved.room}`;
+    return `${this.eventDate()} · ${time} · ${saved.room}`;
   }
 
   endText(session: Session) {

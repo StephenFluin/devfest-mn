@@ -8,13 +8,14 @@
 //               every session, including these.
 //
 // Usage (uses your Firebase CLI login, `npx firebase login`):
-//   node scripts/publish-flag.mts --flags --sessions [--year 2026] [--project devfestmn-2026] [--apply]
+//   node scripts/publish-flag.mts --flags --sessions [--year <year>] [--project <project>] [--apply]
 //
 // Without --apply it prints the changes and writes nothing. Both steps can be run again safely.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { environment } from '../src/environments/environment.ts';
 import { placeholderSessionTitle } from '../src/app/speaker-invite/speaker-session-edit.ts';
 
 const args = process.argv.slice(2);
@@ -22,7 +23,7 @@ const option = (name: string, fallback: string) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : fallback;
 };
-const year = option('--year', '2026');
+const year = option('--year', environment.year);
 const project = option('--project', `devfestmn-${year}`);
 const apply = args.includes('--apply');
 if (!args.includes('--flags') && !args.includes('--sessions')) {

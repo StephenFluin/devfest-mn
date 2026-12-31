@@ -1,6 +1,8 @@
+import { computed } from '@angular/core';
 import { environment } from '../../environments/environment';
 import type { CalendarEvent } from './calendar';
 import { centralUtcOffset, eventUtcOffset, formatMinnesotaTime } from './event-data';
+import { eventDate } from './event-date';
 
 /**
  * Volunteering: Roles the event needs help with, Shifts of each Role, and the Sign-ups that put
@@ -227,11 +229,13 @@ export function shiftEmails(shiftKeys: string[], signUps: SignUps, profiles: Vol
  * When Volunteers can no longer sign up for anything: the end of the event day, in Minneapolis,
  * whatever the Site settings switch says.
  */
-export const volunteerSignUpsClose = new Date(`${environment.eventDate}T23:59:59${eventUtcOffset}`);
+export const volunteerSignUpsClose = computed(
+  () => new Date(`${eventDate()}T23:59:59${eventUtcOffset()}`),
+);
 
 /** Whether Volunteers can sign up at `now`: while the Site settings switch is on, until the event day ends. */
 export function volunteerSignUpsOpenAt(switchedOn: boolean | undefined, now: number) {
-  return switchedOn === true && now <= volunteerSignUpsClose.getTime();
+  return switchedOn === true && now <= volunteerSignUpsClose().getTime();
 }
 
 /** Whether a Shift has started at `now`, so nobody can sign up for it or cancel. */

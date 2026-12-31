@@ -2,9 +2,7 @@
   <header class="speakers-hero">
     <p class="eyebrow">DevFestMN {{ environment.year }}</p>
     <h1>Speakers</h1>
-    <p class="lede">
-      {{ environment.eventDateDisplay }} at {{ environment.venueName }}, Minneapolis.
-    </p>
+    <p class="lede">{{ eventDateDisplay() }} at {{ environment.venueName }}, Minneapolis.</p>
     @if (ticketsOnSale()) {
       <a class="button" routerLink="/tickets">Get tickets</a>
     }

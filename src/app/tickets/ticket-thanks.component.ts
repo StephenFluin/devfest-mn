@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { trackSitePurchase } from '../analytics.util';
 import { dollars } from '../shared/ticketing';
+import { eventDateDisplay } from '../shared/event-date';
 
 interface PaidOrder {
   email?: string;
@@ -21,7 +22,7 @@ interface PaidOrder {
   template: `
     <section>
       @if (order(); as order) {
-        <h2>You're in! See you {{ environment.eventDateDisplay }}.</h2>
+        <h2>You're in! See you {{ eventDateDisplay() }}.</h2>
         <p>
           You paid {{ dollars(order.totalCents) }}.
           @if (order.email) {
@@ -93,6 +94,7 @@ interface PaidOrder {
 })
 export class TicketThanksComponent {
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
   dollars = dollars;
   order = signal<PaidOrder | undefined>(undefined);
   error = signal('');

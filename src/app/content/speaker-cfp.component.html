@@ -30,10 +30,10 @@
   @if (cfp() === 'open') {
     <section>
       <p>
-        DevFestMN, a premier developer conference in Minnesota, is back for 2026! We're excited to
-        invite developers, designers, technologists, and innovators of all levels to share their
-        knowledge, expertise, and passion with the community. Submissions will be accepted until
-        <strong>{{ ds.cfpCloses() | date: 'MMMM d' }} at 11:59pm Central</strong>.
+        DevFestMN, a premier developer conference in Minnesota, is back for {{ environment.year }}!
+        We're excited to invite developers, designers, technologists, and innovators of all levels
+        to share their knowledge, expertise, and passion with the community. Submissions will be
+        accepted until <strong>{{ ds.cfpCloses() | date: 'MMMM d' }} at 11:59pm Central</strong>.
       </p>
 
       <p style="margin: 40px 0 8px; text-align: center">
@@ -59,7 +59,7 @@
         for everyone.
       </p>
 
-      <p><strong>When:</strong> {{ environment.eventDateDisplay }}</p>
+      <p><strong>When:</strong> {{ eventDateDisplay() }}</p>
 
       <p><strong>Where:</strong> {{ environment.venueName }}, {{ environment.venueAddress }}</p>
 
@@ -143,7 +143,7 @@
         }
         <li><strong>Call for Speakers Closes:</strong> {{ ds.cfpCloses() | date: 'longDate' }}</li>
         <li><strong>Speaker Notifications:</strong> Rolling basis after first batch</li>
-        <li><strong>Conference Date:</strong> {{ environment.eventDateDisplay }}</li>
+        <li><strong>Conference Date:</strong> {{ eventDateDisplay() }}</li>
       </ul>
 
       <h2>How We Select Sessions</h2>
@@ -254,7 +254,7 @@
         }
       </p>
 
-      <p>Let's make DevFestMN 2026 the best one yet!</p>
+      <p>Let's make DevFestMN {{ environment.year }} the best one yet!</p>
     </section>
   } @else {
     <p>

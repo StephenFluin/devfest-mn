@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { INVITE_TOKEN, inviteEmail, speakerKitEmail } from './app/speaker-invite/invite-email';
 import { calendarEvent, conferenceCalendarEvent, icsFile } from './app/shared/calendar';
 import { travelMinutes } from './app/shared/event-data';
+import { eventDate, useEventDate } from './app/shared/event-date';
 import { withRenderedMarkdown } from './app/shared/markdown';
 import { cfpStateAt } from './app/shared/cfp-deadline';
 import type { Session, Settings, Speaker, SpeakerInvite } from './app/shared/data.service';
@@ -93,6 +94,36 @@ async function siteSettings(): Promise<Settings> {
   } catch (error) {
     console.error('Error reading settings:', error);
     return {};
+  }
+}
+
+/**
+ * Keeps the event date in step with Site settings (see shared/event-date.ts), since pages, calendar
+ * files, speaker cards and emails are all built from it here. The first request waits for it; after
+ * that it's read again at most once a minute, in the background, so no request waits on the database.
+ */
+let eventDateRead: { at: number; done: Promise<void> } | undefined;
+app.use(async (_req, _res, next) => {
+  if (!eventDateRead) {
+    eventDateRead = { at: Date.now(), done: readEventDate() };
+  } else if (Date.now() - eventDateRead.at > 60_000) {
+    eventDateRead.at = Date.now();
+    void readEventDate();
+  }
+  await eventDateRead.done;
+  next();
+});
+
+/** Leaves the date as it was if the database can't be read. */
+async function readEventDate() {
+  try {
+    useEventDate(
+      (await readJson<string | null>(
+        publicDatabase(`devfest${environment.year}/settings/eventDate`),
+      )) ?? undefined,
+    );
+  } catch (error) {
+    console.error('Error reading the event date:', error);
   }
 }
 
@@ -524,6 +555,11 @@ app.post('/api/admin/burndown/update', async (req, res) => {
       return;
     }
 
+    if (!environment.eventbriteEventId) {
+      res.status(409).json({ error: `No Eventbrite event is set up for ${environment.year} yet` });
+      return;
+    }
+
     const orders: BurndownOrder[] = [];
     let continuation = '';
     do {
@@ -604,7 +640,7 @@ app.post('/api/admin/burndown/update', async (req, res) => {
     const updatedAt = new Date().toISOString();
     const write = await db(`burndown/${environment.year}`, {
       method: 'PATCH',
-      body: JSON.stringify({ orders, discounts, updatedAt, eventDate: environment.eventDate }),
+      body: JSON.stringify({ orders, discounts, updatedAt, eventDate: eventDate() }),
     });
     if (!write.ok) {
       throw new Error(`Firebase responded with ${write.status}: ${await write.text()}`);

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, effect, inject } from '@angular/core';
 import {
   ref,
   query,
@@ -19,6 +19,7 @@ import { createSpeakerPromoCode } from '../speaker-invite/invite-email';
 import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
 import { slotOf, TimeConfirmations } from '../speaker-invite/speaker-checklist';
 import type { EditLogEntry, EditLogPath } from './edit-log';
+import { useEventDate } from './event-date';
 import { formatMinnesotaTime, travelMinutes } from './event-data';
 import { withRenderedMarkdown } from './markdown';
 
@@ -126,6 +127,10 @@ export interface Feedback {
 export interface Settings {
   /** Whether the schedule has been announced (see DataService.showSchedule). */
   showSchedule?: boolean;
+  /** The day of the conference, YYYY-MM-DD; to be announced while unset (see event-date.ts). */
+  eventDate?: string;
+  /** Whether every page says this is a preview (see DataService.showPreviewBanner). */
+  showPreviewBanner?: boolean;
   /** Whether the site invites new sponsors (see DataService.showSponsor). On unless set to false. */
   showSponsor?: boolean;
   /** Whether the site sells tickets (see DataService.showRegister). On unless set to false. */
@@ -205,6 +210,25 @@ export class DataService {
     transferKey: `settings-${this.year}`,
     localStorageKey: `settingsCache${this.year}`,
   });
+
+  /**
+   * Keeps the event date in step with the settings. It starts from what the server sent or the last
+   * visit remembered, so the first render has it, then follows changes. The server has its own way
+   * to fill it in (src/server.ts), for requests that don't render a page.
+   */
+  constructor() {
+    const { eventDate } = this.settings();
+    if (eventDate) useEventDate(eventDate);
+  }
+  private followEventDate = effect(() => {
+    if (this.settings.loaded()) useEventDate(this.settings().eventDate);
+  });
+
+  /**
+   * Whether every page carries a banner saying the site is a preview, for a new year's site before
+   * it's announced. Admins switch it on from Site settings. Off while it's unset or can't be read.
+   */
+  showPreviewBanner = computed(() => this.settings().showPreviewBanner === true);
 
   /**
    * Whether the schedule has been announced, which admins switch on from Site settings. Until

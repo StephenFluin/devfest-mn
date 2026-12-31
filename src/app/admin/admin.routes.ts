@@ -1,8 +1,8 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Routes } from '@angular/router';
 import { AuthService } from '../realtime-data/auth.service';
-import { environment } from '../../environments/environment';
 import { eventUtcOffset } from '../shared/event-data';
+import { eventDate } from '../shared/event-date';
 import { confirmLeavingUnsaved } from '../shared/unsaved-changes';
 
 /**
@@ -11,7 +11,7 @@ import { confirmLeavingUnsaved } from '../shared/unsaved-changes';
  * page, which shows the login button.
  */
 /** Midnight in Minneapolis at the start of the event day. */
-const eventDayStart = new Date(`${environment.eventDate}T00:00:00${eventUtcOffset}`).getTime();
+const eventDayStart = () => new Date(`${eventDate()}T00:00:00${eventUtcOffset()}`).getTime();
 
 const isAdmin: CanMatchFn = () => inject(AuthService).checkAdmin();
 
@@ -30,7 +30,7 @@ export const AdminRoutes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            redirectTo: () => (Date.now() < eventDayStart ? 'burndown' : 'settings'),
+            redirectTo: () => (Date.now() < eventDayStart() ? 'burndown' : 'settings'),
           },
           // Not guarded: it tells non-admins they aren't one yet.
           {

@@ -1,6 +1,7 @@
 import { environment } from '../../environments/environment';
 import { speakerShareOptions } from '../shared/share';
 import { SPEAKER_PROMO_PERCENT, slugify } from '../shared/slug';
+import { eventDateDisplay } from '../shared/event-date';
 
 /** Invite tokens are 24 random bytes, base64url encoded (see DataService.createSpeakerInvite). */
 export const INVITE_TOKEN = /^[A-Za-z0-9_-]{32}$/;
@@ -16,7 +17,7 @@ export function inviteEmail(name: string, token: string) {
     text: [
       `Hi ${name},`,
       '',
-      `We're excited to have you at DevFestMN ${environment.year} on ${environment.eventDateDisplay}! ` +
+      `We're excited to have you at DevFestMN ${environment.year} on ${eventDateDisplay()}! ` +
         'Please fill in your speaker profile (bio, company, photo, and links) here:',
       '',
       inviteLink(token),

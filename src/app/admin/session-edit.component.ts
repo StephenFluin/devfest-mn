@@ -31,6 +31,7 @@ import {
 import { SESSION_PLANNING_PATH } from './session-planning.component';
 import { MAX_SLIDES_URL, SLIDE_FILE_TYPES, slidesFileType, slidesUrl } from '../shared/slides';
 import { uniquePhotoName } from './sffb/photo-upload';
+import { eventDate, eventDateDisplay } from '../shared/event-date';
 
 @Component({
   templateUrl: './session-edit.component.html',
@@ -162,6 +163,7 @@ export class SessionEditComponent implements UnsavedChangesForm {
   }
 
   environment = environment;
+  eventDateDisplay = eventDateDisplay;
 
   /** Older sessions saved their length as text ("2"). */
   sameNumber = (a: unknown, b: unknown) => Number(a || 1) === Number(b || 1);
@@ -231,7 +233,7 @@ export class SessionEditComponent implements UnsavedChangesForm {
 
   /** Sessions are always on the event date, stored as e.g. 2026-12-05T13:40-06:00. */
   setTime(session: Session, time: string) {
-    session.startTime = time ? `${environment.eventDate}T${time}${eventUtcOffset}` : undefined;
+    session.startTime = time ? `${eventDate()}T${time}${eventUtcOffset()}` : undefined;
   }
 
   readonly maxSlidesUrl = MAX_SLIDES_URL;

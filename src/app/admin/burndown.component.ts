@@ -16,6 +16,7 @@ import { AuthService } from '../realtime-data/auth.service';
 import { DATABASE, objectResource } from '../realtime-data/firebase';
 import { BurndownOrder } from '../shared/campaign';
 import { syncEventbrite } from './eventbrite-sync';
+import { eventDate } from '../shared/event-date';
 
 interface BurndownYear {
   eventDate: string;
@@ -417,10 +418,7 @@ export class BurndownComponent {
   today = computed(() =>
     Math.max(
       0,
-      daysBefore(
-        new Date().toLocaleDateString('en-CA', { timeZone: TIMEZONE }),
-        environment.eventDate,
-      ),
+      daysBefore(new Date().toLocaleDateString('en-CA', { timeZone: TIMEZONE }), eventDate()),
     ),
   );
 

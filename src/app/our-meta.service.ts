@@ -1,8 +1,10 @@
 import { Title, Meta } from '@angular/platform-browser';
 import { environment } from '../environments/environment';
-import { Injectable, inject, DOCUMENT } from '@angular/core';
+import { Injectable, effect, inject, signal, DOCUMENT } from '@angular/core';
+import { eventDateDisplay, siteDescription } from './shared/event-date';
 
-const DEFAULT_IMAGE_ALT = `${environment.siteName} ${environment.year}, ${environment.eventDateDisplay}, Twin Cities developer conference`;
+const defaultImageAlt = () =>
+  `${environment.siteName} ${environment.year}, ${eventDateDisplay()}, Twin Cities developer conference`;
 
 /** What a page tells search engines and social sites about itself, all in the document head. */
 @Injectable({ providedIn: 'root' })
@@ -18,7 +20,25 @@ export class OurMeta {
     this.applyTitle(`${environment.siteName} ${environment.year}`);
   }
 
-  setDescription(description: string = environment.siteDescription) {
+  /** The page's own description, or undefined for the site's. */
+  private description = signal<string | undefined>(undefined);
+  /** Whether the page shows the site's share image, whose alt text has the event date in it. */
+  private siteImage = signal(false);
+
+  constructor() {
+    // The site's description and image text say when the event is, which can arrive (or be changed
+    // by an admin) after the page has started, so these follow it.
+    effect(() => this.applyDescription(this.description() ?? siteDescription()));
+    effect(() => {
+      if (this.siteImage()) this.applyImageAlt(defaultImageAlt());
+    });
+  }
+
+  setDescription(description?: string) {
+    this.description.set(description);
+  }
+
+  private applyDescription(description: string) {
     this.meta.updateTag({ name: 'description', content: description });
     this.meta.updateTag({ property: 'og:description', content: description });
     this.meta.updateTag({ name: 'twitter:description', content: description });
@@ -48,15 +68,15 @@ export class OurMeta {
    */
   setImage(
     url = `${environment.siteUrl}${environment.socialImage}`,
-    alt = DEFAULT_IMAGE_ALT,
+    alt?: string,
     size: { width: number; height: number } | undefined = url.endsWith(environment.socialImage)
       ? { width: 1200, height: 630 }
       : undefined,
   ) {
     this.meta.updateTag({ property: 'og:image', content: url });
     this.meta.updateTag({ name: 'twitter:image', content: url });
-    this.meta.updateTag({ property: 'og:image:alt', content: alt });
-    this.meta.updateTag({ name: 'twitter:image:alt', content: alt });
+    this.siteImage.set(!alt);
+    this.applyImageAlt(alt || defaultImageAlt());
     if (size) {
       this.meta.updateTag({ property: 'og:image:width', content: String(size.width) });
       this.meta.updateTag({ property: 'og:image:height', content: String(size.height) });
@@ -64,6 +84,11 @@ export class OurMeta {
       this.meta.removeTag('property="og:image:width"');
       this.meta.removeTag('property="og:image:height"');
     }
+  }
+
+  private applyImageAlt(alt: string) {
+    this.meta.updateTag({ property: 'og:image:alt', content: alt });
+    this.meta.updateTag({ name: 'twitter:image:alt', content: alt });
   }
 
   /** og:type: 'website' for most pages, 'profile' for a person. */

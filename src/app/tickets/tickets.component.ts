@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { DataService } from '../shared/data.service';
 import { ticketSalesEnd } from '../shared/event-data';
+import { eventDateDisplay } from '../shared/event-date';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 import { TicketCheckoutComponent } from './ticket-checkout.component';
@@ -13,10 +14,10 @@ import { TicketCheckoutComponent } from './ticket-checkout.component';
   host: { ngSkipHydration: 'true' },
   template: `
     <section>
-      @if (onSale) {
+      @if (onSale()) {
         <h2>Buy Tickets</h2>
         <p class="ticket-summary">
-          <strong>DevFestMN {{ environment.year }}</strong> · {{ environment.eventDateDisplay }} ·
+          <strong>DevFestMN {{ environment.year }}</strong> · {{ eventDateDisplay() }} ·
           {{ environment.venueName }}, Minneapolis
         </p>
         <ul class="ticket-includes">
@@ -44,8 +45,8 @@ import { TicketCheckoutComponent } from './ticket-checkout.component';
       } @else {
         <h2>DevFestMN {{ environment.year }} Has Wrapped Up</h2>
         <p>
-          Thanks to everyone who came out on {{ environment.eventDateDisplay }}! Tickets are no
-          longer on sale.
+          Thanks to everyone who came out on {{ eventDateDisplay() }}! Tickets are no longer on
+          sale.
         </p>
         <p class="ticket-links">
           <a routerLink="/speakers">See this year's speakers and talks</a> ·
@@ -87,5 +88,6 @@ export class TicketsComponent {
    * Whether the event is still ahead, through the end of the event day. Rendered only in the
    * browser (see app.routes.server.ts), so its own clock decides.
    */
-  readonly onSale = Date.now() <= ticketSalesEnd.getTime();
+  readonly onSale = computed(() => Date.now() <= ticketSalesEnd().getTime());
+  readonly eventDateDisplay = eventDateDisplay;
 }

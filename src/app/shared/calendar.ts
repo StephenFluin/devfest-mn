@@ -2,6 +2,7 @@ import { environment } from '../../environments/environment';
 import { Session } from './data.service';
 import { eventUtcOffset, sessionEnd, sessionUrl, withOffset } from './event-data';
 import { summarize } from './slug';
+import { eventDate, siteDescription } from './event-date';
 
 /**
  * Calendar entries for a session. Google Calendar gets a prefilled "new event" link; Apple Calendar
@@ -52,10 +53,10 @@ export function conferenceCalendarEvent(): CalendarEvent {
   return {
     uid: `devfestmn-${environment.year}@devfest.mn`,
     title: `DevFestMN ${environment.year}`,
-    start: new Date(`${environment.eventDate}T09:00:00${eventUtcOffset}`),
-    end: new Date(`${environment.eventDate}T17:00:00${eventUtcOffset}`),
+    start: new Date(`${eventDate()}T09:00:00${eventUtcOffset()}`),
+    end: new Date(`${eventDate()}T17:00:00${eventUtcOffset()}`),
     location: `${environment.venueName}, ${environment.venueAddress}`,
-    description: `${environment.siteDescription}\n\n${environment.siteUrl}`,
+    description: `${siteDescription()}\n\n${environment.siteUrl}`,
     url: environment.siteUrl,
   };
 }

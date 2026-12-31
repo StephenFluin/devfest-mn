@@ -1,4 +1,9 @@
-<div>
+<div [class.with-preview-banner]="ds.showPreviewBanner()">
+  @if (ds.showPreviewBanner()) {
+    <aside id="preview-banner" aria-label="Preview">
+      <strong>Preview</strong> of the DevFestMN {{ environment.year }} site. Details may change.
+    </aside>
+  }
   <div id="header-bar" role="banner">
     <a class="logo" routerLink="/">
       <img
@@ -123,7 +128,7 @@
       </a>
     </section>
     <section>
-      &copy; 2026 GDG Twin Cities<br />
+      &copy; {{ environment.year }} GDG Twin Cities<br />
       Built by <a href="//twitter.com/littlelloyd">Lloyd Lentz</a> and
       <a href="https://developers.live/@StephenFluin">Stephen Fluin</a>.
     </section>

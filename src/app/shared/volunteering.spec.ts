@@ -1,3 +1,4 @@
+import { eventDate } from './event-date';
 import { environment } from '../../environments/environment';
 import {
   byStart,
@@ -172,9 +173,9 @@ describe('signing up for a shift', () => {
     });
 
   it('is open while the switch is on, until the event day ends', () => {
-    const close = volunteerSignUpsClose.getTime();
-    expect(volunteerSignUpsClose.toISOString()).toBe(
-      new Date(`${environment.eventDate}T23:59:59-06:00`).toISOString(),
+    const close = volunteerSignUpsClose().getTime();
+    expect(volunteerSignUpsClose().toISOString()).toBe(
+      new Date(`${eventDate()}T23:59:59-06:00`).toISOString(),
     );
     expect(volunteerSignUpsOpenAt(true, close)).toBe(true);
     expect(volunteerSignUpsOpenAt(true, close + 1000)).toBe(false);
