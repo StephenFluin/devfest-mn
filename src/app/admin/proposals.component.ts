@@ -34,6 +34,10 @@ const FILTERS: { value: Filter; label: string; empty: string }[] = [
  * What people submitted to the call for speakers, for Admins to accept or decline. Accepting makes
  * an unpublished speaker (once per person) with a speaker link, and an unpublished session, filled in
  * from the Proposal. Nothing here emails anyone: Admins send the Invite from the speaker's page.
+ *
+ * Hiding who submitted a Proposal while reviewing, to reduce bias, was considered. Speakers are a big
+ * draw for the conference, though, so a talk can't be fully decoupled from who's giving it, and
+ * reviewers see both.
  */
 @Component({
   template: `

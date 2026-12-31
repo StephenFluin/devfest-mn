@@ -76,8 +76,23 @@ export interface ProposalState {
   proposals: Proposal[];
 }
 
-/** The most Proposals one person can submit, counting any they withdrew. */
-export const MAX_PROPOSALS = 20;
+/** The most Proposals one person can have in at once. Withdrawing one makes room for another. */
+export const MAX_PROPOSALS = 5;
+
+/** The most one person can ever send, withdrawn ones included, since those are kept. */
+export const MAX_PROPOSALS_EVER = 20;
+
+/** Why someone who has sent `talks` can't submit another Proposal, or undefined if they can. */
+export function submitProblem(talks: Record<string, Proposal> = {}): string | undefined {
+  const all = Object.values(talks);
+  if (all.filter((proposal) => !proposal.withdrawnAt).length >= MAX_PROPOSALS) {
+    return `You can submit at most ${MAX_PROPOSALS} sessions. Withdraw one to submit another.`;
+  }
+  if (all.length >= MAX_PROPOSALS_EVER) {
+    return "You've submitted and withdrawn too many sessions to add another. Email us instead.";
+  }
+  return undefined;
+}
 
 /** The same limits the speaker and session made from an accepted Proposal have. */
 export const PROPOSAL_LIMITS = {

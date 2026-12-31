@@ -586,7 +586,7 @@ cleared is left out of that average rather than counted as zero.
 
 Set a close date on Site settings (`/admin/settings`) to open the call for speakers. While it's open, people
 submit sessions at `/speaker-cfp/submit`. It takes a Google sign-in, so they can come back to change or withdraw
-what they sent until submissions close, and still read it afterwards. One person can submit up to 20 sessions.
+what they sent until submissions close, and still read it afterwards. One person can have up to 5 sessions in at once.
 
 Open **Proposals** at `/admin/proposals` to decide on them:
 

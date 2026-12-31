@@ -3,6 +3,7 @@ import {
   PROPOSAL_LIMITS,
   proposalRows,
   proposalState,
+  submitProblem,
   type Submitter,
 } from './proposals';
 
@@ -60,6 +61,26 @@ const ada: Submitter = {
     gone: { title: 'Gone', abstract: 'c', format: 'talk', submittedAt: 3, withdrawnAt: 4 },
   },
 };
+
+describe('submitProblem', () => {
+  const talks = (count: number, withdrawnAt?: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `${withdrawnAt ? 'w' : 't'}${i}`,
+        { title: 'T', abstract: 'a', format: 'talk' as const, withdrawnAt },
+      ]),
+    );
+
+  it('allows five at once, not counting withdrawn ones', () => {
+    expect(submitProblem()).toBeUndefined();
+    expect(submitProblem({ ...talks(4), ...talks(3, 1) })).toBeUndefined();
+    expect(submitProblem(talks(5))).toContain('at most 5');
+  });
+
+  it('stops someone who keeps submitting and withdrawing', () => {
+    expect(submitProblem(talks(20, 1))).toBeDefined();
+  });
+});
 
 describe('proposalState', () => {
   it('lists what someone submitted, oldest first, without what they withdrew', () => {

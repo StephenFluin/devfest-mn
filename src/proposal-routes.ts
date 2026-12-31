@@ -5,9 +5,9 @@ import { cfpStateAt } from './app/shared/cfp-deadline';
 import type { Settings } from './app/shared/data.service';
 import {
   checkSubmission,
-  MAX_PROPOSALS,
   type ProposalDetails,
   proposalState,
+  submitProblem,
   type Submitter,
   type SubmitterDetails,
 } from './app/shared/proposals';
@@ -135,8 +135,9 @@ export function addProposalRoutes(app: Express) {
         res.status(400).json({ error: checked.error });
         return;
       }
-      if (Object.keys(person.record?.talks ?? {}).length >= MAX_PROPOSALS) {
-        res.status(409).json({ error: `You can submit at most ${MAX_PROPOSALS} sessions` });
+      const problem = submitProblem(person.record?.talks);
+      if (problem) {
+        res.status(409).json({ error: problem });
         return;
       }
       const db = await openForChanges(res);
