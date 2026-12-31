@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import { eventDate, eventDateWithYear, useEventDate, usualEventDate } from './event-date';
 
 useEventDate(usualEventDate(environment.year));
+afterAll(() => useEventDate(undefined));
 
 const speakers: Record<string, Speaker> = {
   jane: {

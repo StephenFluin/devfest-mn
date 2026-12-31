@@ -10,6 +10,8 @@ import {
 import { conferenceEvent, eventUtcOffset, ticketSalesEnd } from './event-data';
 
 describe('the event date', () => {
+  // Spec files can share one copy of the date, so start clean as well as clean up.
+  beforeEach(() => useEventDate(undefined));
   afterEach(() => useEventDate(undefined));
 
   it('is to be announced until an admin sets it, counting on the usual day', () => {
