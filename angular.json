@@ -42,7 +42,7 @@
             },
             "loader": {
               ".wasm": "binary",
-              ".woff": "binary"
+              ".woff2": "binary"
             },
             "namedChunks": true,
             "sourceMap": true,
