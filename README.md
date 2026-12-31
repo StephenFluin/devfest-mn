@@ -192,6 +192,9 @@ in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
    unannounced, volunteer sign-ups closed, no volunteer or survey link, the schedule hidden, and the Sponsor
    link on. Add the other organizers on the Admins page.
 
+9. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
+   Until then, errors in visitors' browsers aren't recorded.
+
 Some things can't be scripted, because they need deciding first:
 
 - The venue, parking, and rooms in `src/environments/environment.ts`.
