@@ -502,7 +502,9 @@ async function connectGitHub(): Promise<string | undefined> {
     (await api(`${CONNECT}/${location}/connections?pageSize=1000`))?.connections ?? [];
   let connection =
     connections.find((c) => c.installationState.stage === 'COMPLETE') ??
-    connections.find((c) => c.installationState.stage === 'PENDING_USER_OAUTH');
+    connections.find((c) => c.installationState.stage !== 'PENDING_USER_OAUTH') ??
+    // Otherwise the one still waiting for someone to open its link.
+    connections[0];
   await ensure('GitHub connection', !!connection, async () => {
     // Developer Connect keeps the GitHub token in Secret Manager. An hour is long enough to connect.
     const number = gcloud('projects', 'describe', project, '--format=value(projectNumber)');
