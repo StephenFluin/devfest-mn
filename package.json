@@ -15,6 +15,9 @@
     "format:check": "prettier --check ."
   },
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
     "@angular/animations": "^22.3.4",
     "@angular/cdk": "^22.3.5",
