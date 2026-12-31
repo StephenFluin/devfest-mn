@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { DataService } from '../shared/data.service';
 import { ticketSalesEnd } from '../shared/event-data';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
@@ -29,6 +30,8 @@ import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
           <a routerLink="/conduct">Code of conduct</a>
           @if (volunteerSignUpsOpen()) {
             · <a routerLink="/volunteer">Volunteer for a free ticket</a>
+          } @else if (ds.volunteerLink(); as volunteerLink) {
+            · <a [href]="volunteerLink">Volunteer for a free ticket</a>
           }
         </p>
       } @else {
@@ -71,6 +74,7 @@ import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 })
 export class TicketsComponent {
   environment = environment;
+  ds = inject(DataService);
   volunteerSignUpsOpen = volunteerSignUpsOpen();
   /**
    * Whether the event is still ahead, through the end of the event day. Rendered only in the

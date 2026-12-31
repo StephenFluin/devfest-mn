@@ -5,8 +5,14 @@
         <h2>{{ speaker.$key ? 'Edit speaker' : 'New speaker' }}</h2>
         <p class="muted">{{ speaker.name || 'Unnamed' }}</p>
       </div>
-      <a mat-button routerLink="/speakers">Back to speakers</a>
+      <a mat-button [routerLink]="back.path">{{ back.label }}</a>
     </div>
+
+    @if (checklist(); as list) {
+      <div class="checklist-card">
+        <app-speaker-checklist [checklist]="list" [readonly]="true" />
+      </div>
+    }
 
     <section class="card profile" aria-labelledby="profile-heading">
       <div class="photo">
@@ -239,6 +245,27 @@
               @if (!session.published) {
                 <span class="muted">(not published)</span>
               }
+              @switch (timeState(session)) {
+                @case ('confirmed') {
+                  <span class="muted"> · Time confirmed</span>
+                }
+                @case ('changed') {
+                  <span class="muted"> · Time changed since they confirmed</span>
+                }
+                @case ('missing') {
+                  <span class="muted"> · Time not confirmed</span>
+                }
+              }
+              @if (timeState(session) === 'missing' || timeState(session) === 'changed') {
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="confirmingTime() === session.$key"
+                  (click)="confirmTime(session, speaker.$key)"
+                >
+                  Mark time confirmed
+                </button>
+              }
             </li>
           } @empty {
             <li class="muted">No sessions yet.</li>
@@ -329,7 +356,7 @@
       <button mat-flat-button type="submit" [disabled]="busy() || !!inviteEdit() || inviteBusy()">
         {{ saving() ? 'Saving…' : speaker.$key ? 'Save speaker' : 'Create speaker' }}
       </button>
-      <a mat-button routerLink="/speakers">Cancel</a>
+      <a mat-button [routerLink]="back.path">Cancel</a>
       @if (saveError(); as error) {
         <span class="status error" role="alert">{{ error }}</span>
       }

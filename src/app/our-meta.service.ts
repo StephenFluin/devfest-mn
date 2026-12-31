@@ -85,13 +85,37 @@ export class OurMeta {
   }
 
   /**
-   * Back to the site defaults for the share image, page type, and structured data, so nothing
-   * carries over from the previous page. Title, description, and canonical come from the route.
+   * Tells AI assistants and other tools where the page's Markdown copy is (an absolute URL; see
+   * shared/llms.ts), with a <link rel="alternate" type="text/markdown">; null removes it. Every
+   * page also links /llms.txt, from index.html.
+   */
+  setMarkdown(url: string | null) {
+    let alternate = this.doc.head.querySelector<HTMLLinkElement>('link#page-markdown');
+    if (!url) {
+      alternate?.remove();
+      return;
+    }
+    if (!alternate) {
+      alternate = this.doc.createElement('link');
+      alternate.id = 'page-markdown';
+      alternate.rel = 'alternate';
+      alternate.type = 'text/markdown';
+      alternate.title = 'This page as Markdown';
+      this.doc.head.appendChild(alternate);
+    }
+    alternate.href = url;
+  }
+
+  /**
+   * Back to the site defaults for the share image, page type, structured data, and Markdown copy,
+   * so nothing carries over from the previous page. Title, description, and canonical come from
+   * the route.
    */
   reset() {
     this.setImage();
     this.setType();
     this.setStructuredData(null);
+    this.setMarkdown(null);
   }
 
   private applyTitle(title: string) {

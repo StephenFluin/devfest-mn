@@ -89,9 +89,11 @@ browser tests.
 - **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
   ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
   views.
-- **Where settings live.** The event date, CFP dates, venue and feature flags are in
-  `src/environments/environment.ts` (see [Yearly updates](#yearly-updates)). Showing the schedule, the
-  Sponsor link, and ticket sales are switched from the admin's Site settings page and stored in the database.
+- **Where settings live.** What's fixed for the year (the event date, Firebase config, venue, Eventbrite event)
+  is in `src/environments/environment.ts`, whose top comment says why each stays there (see
+  [Yearly updates](#yearly-updates)). What admins change during the year (the call for speakers, ticket
+  sales, volunteer and survey links, the schedule, the Sponsor link, travel time) is set on the admin's Site
+  settings page and stored in the database at `devfest<year>/settings`.
 - **Comments and copy.** Comments explain why, in plain language, and exported functions and non-obvious
   members get doc comments. Text on the site is plain and direct, like the copy already there.
 
@@ -122,8 +124,11 @@ We keep the same codebase every year but move to a new Firebase project.
 
 1. Create the new Firebase project and an App Hosting backend connected to this repo.
 2. Point `.firebaserc` at the new project, and update the `backendId` in `firebase.json`.
-3. Update `src/environments/environment.ts` with the new Firebase config, event date, CFP dates, venue, and
-   feature flags. Ticket buttons and the ticket widget show while the **Sell tickets** switch on Site settings is on, and go away by themselves after 11:59pm Minneapolis time on `eventDate`. The call for speakers shows while `cfpCloses` is set and hasn't passed; set it to `null` for a new year until the CFP is announced. The schedule, the Sponsor link, ticket sales, and volunteer sign-ups aren't flags here: admins switch them from the admin's Site settings (see [Announcing the schedule](#announcing-the-schedule) and [Getting the site ready for the day of the event](#getting-the-site-ready-for-the-day-of-the-event)). In a new year's project the schedule and volunteer sign-ups start off, and the Sponsor link and ticket sales start on. Session reviews open by themselves as each session starts.
+3. Update `src/environments/environment.ts` with the new Firebase config, event date, venue, and Eventbrite
+   event. Deploy the database rules to the new project, then set up the year on the admin's Site settings
+   page (see [Site settings through the year](#site-settings-through-the-year)). A new year's project starts
+   with the call for speakers unannounced, volunteer sign-ups closed, no volunteer or survey link, the
+   schedule hidden, and the Sponsor link and ticket sales on. Session reviews open by themselves as each session starts.
 4. Find and replace the old year and date throughout the code.
 5. Update the date in `scripts/og-image.sh` and run it to regenerate the social share image.
 6. Carry the ticket history forward (see [Ticket burndown](#ticket-burndown)).
@@ -299,11 +304,50 @@ Speakers are added in the admin (`/admin/speakers/new/edit`) and only appear pub
    the admin.
 
 Sessions have the same **Published** checkbox (in the session editor). Unpublished sessions are left out of the
-schedule, session pages, speaker pages, share cards, calendar files and the sitemap; admins still see them on
+schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`; admins still see them on
 `/schedule` and `/sessions`, marked **Not published**, so they can lay out the day before announcing it. A
 session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
 unpublished. The flag only hides sessions on the site: like unpublished speakers, they can still be read from the
 database, so don't put anything secret in them.
+
+### Markdown for AI assistants (llms.txt)
+
+AI assistants and other tools that read text rather than pages get the event as Markdown, built by the server
+on each request from the same public data as the site (`src/llms-routes.ts`, written by
+`src/app/shared/llms.ts`):
+
+- `https://devfest.mn/llms.txt` is the index, in the [llms.txt](https://llmstxt.org) format: what the event
+  is, the pages that are switched on, and a link to every published session and speaker.
+- Every published speaker and session has a Markdown copy at its page's address plus `.md`, such as
+  `/speakers/<key>/<name-slug>.md` and `/schedule/<key>/<title-slug>.md`.
+
+Only what's live appears, with nothing to turn on: unpublished speakers and sessions are left out (their `.md`
+addresses answer 404), times and rooms appear once the schedule is announced, and the Tickets, Schedule, Call
+for speakers, and Sponsors links follow their Site settings switches. A change in the admin shows up within a
+few minutes.
+
+Pages say where these are in their `<head>`: every page has a `<link rel="alternate" type="text/markdown">` to
+`/llms.txt` (in `src/index.html`), and speaker and session pages add one to their own Markdown copy
+(`OurMeta.setMarkdown`). The `.md` responses name their page as canonical in a `Link` header, so search engines
+index the page and not the copy.
+
+### Site settings through the year
+
+The admin's Site settings page (`/admin/settings`) holds what changes during the year, with no deploy. Each
+setting is stored at `devfest<year>/settings/<name>` (anyone can read them, only admins can write them), so the
+page needs the database rules deployed (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)) once per year's project. Until a
+setting is saved it has its new-year default.
+
+- **Call for speakers** (`cfpOpens`, `cfpCloses`, `cfpLink`): the open and close dates and the submission form.
+  The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
+  then closes by itself. Leave the close date empty until the year's call for speakers is announced.
+- **Volunteer sign-ups** (`volunteerSignUpsOpen`): links the site to `/volunteer` (see
+  [Managing volunteers](#managing-volunteers)). While it's off, the site links to the sign-up page on another
+  site (`volunteerLink`) if one is set, and otherwise says sign-ups are coming soon.
+- **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
+
+The schedule, Sponsor link, ticket sales and travel time are covered below.
 
 ### Announcing the schedule
 
@@ -485,6 +529,35 @@ the emulators.
 
 To revoke a link, delete its entry under `devfest<year>/speakerInvites` in the Realtime Database console;
 subsequent server saves are rejected right away.
+
+### The speaker checklist and Speaker planning
+
+A speaker's link opens on their **speaker checklist**: how much is done, and a row per item that takes them
+to its field. The words are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind it are in
+[docs/speaker-checklist/spec.md](docs/speaker-checklist/spec.md).
+
+- **Profile:** headshot, name, bio, and at least one link (website, LinkedIn, X, Bluesky or Mastodon).
+- **Each talk:** a title (the placeholder "<Name>'s session" doesn't count) and a description, shared by
+  everyone presenting it.
+- **Time slot:** once **Show the schedule** is on and a published talk has a time and a room, each speaker
+  confirms they'll be there and finish on time. A confirmation is for the start time, room and length it was
+  given, so moving the talk asks the speaker to confirm again; a different end time from Travel time doesn't
+  ([ADR 0002](docs/adr/0002-time-confirmation-records-the-slot.md)).
+- **Slides link:** shown under "Around your talk", but not required.
+
+Items count as done once they're saved. A speaker with every required item done is **ready**; being ready
+doesn't publish or unlock anything. On phones, a bar at the bottom saves everything that isn't saved yet.
+
+Organizers see every speaker's checklist on **Speaker planning** (`/admin/speakers`): counts of what's
+missing (click one to see those speakers), what each speaker still has to do, what we still owe them
+(publishing them, creating or emailing their speaker link), whether they've confirmed their time, and their
+speaker link to copy. The admin speaker editor shows the same checklist and has **Mark time confirmed** for a
+speaker who confirmed some other way. Time confirmations show in the session's edit log.
+
+Speakers confirm through the server (`POST /api/speaker-edit/<token>/sessions/<key>/confirm-time`), which
+records the talk's current slot at `devfest<year>/timeConfirmations/<session>/<speaker>`. Anyone can read
+these, like the schedule; only admins can write them from the browser. This needs the database rules
+deployed (see [How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
 ### Edit log: who changed a speaker or session
 

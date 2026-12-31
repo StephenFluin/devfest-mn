@@ -29,10 +29,12 @@ import {
   speakerProfileUpdate,
   speakerSessionUpdate,
 } from './app/speaker-invite/speaker-session-edit';
+import { slotOf, timeConfirmationDue } from './app/speaker-invite/speaker-checklist';
 import { publicDatabase, rateLimiter, readJson, serviceDatabase } from './server-helpers';
 import { UntypedJson } from './app/shared/untyped-json';
 import { BurndownOrder, discountKey, DiscountUsage, PROMO_CODE } from './app/shared/campaign';
 import { addCampaignRoutes } from './campaign-routes';
+import { addLlmsRoutes } from './llms-routes';
 import { addVolunteerRoutes, sendShiftCalendar } from './volunteer-routes';
 import { volunteerSignUpsOpenAt } from './app/shared/volunteering';
 
@@ -97,7 +99,6 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   const entries: SitemapEntry[] = ['', 'gallery', 'past', 'conduct', 'refunds'].map((path) => ({
     path,
   }));
-  if (cfpStateAt() === 'open') entries.push({ path: 'speaker-cfp' });
 
   // Only schedule and speakers are public; the rest of the year is admin-only.
   const fetchPublic = async (child: 'schedule' | 'speakers') => {
@@ -117,6 +118,7 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
     fetchPublic('speakers'),
     siteSettings(),
   ]);
+  if (cfpStateAt(settings) === 'open') entries.push({ path: 'speaker-cfp' });
   if (settings.showSponsor !== false) entries.push({ path: 'sponsors' });
   if (volunteerSignUpsOpenAt(settings.volunteerSignUpsOpen, Date.now())) {
     entries.push({ path: 'volunteer' });
@@ -1002,8 +1004,61 @@ app.post(
   },
 );
 
+/**
+ * Records an invited speaker's time confirmation for a session they present: that they'll be in the
+ * room at its time and finish on time. Like session saves, holding the invite token is the
+ * permission, and the server writes with its own service account. It records the session's slot as
+ * it is now, not anything the browser sends, so a page left open on an old time can't confirm it.
+ */
+app.post('/api/speaker-edit/:token/sessions/:session/confirm-time', async (req, res) => {
+  try {
+    if (!speakerSessionLimit(res)) return;
+    const { token, session: sessionKey } = req.params;
+    if (!INVITE_TOKEN.test(token) || !SESSION_KEY.test(sessionKey)) {
+      res.status(400).json({ error: 'Not a session you can confirm' });
+      return;
+    }
+    const base = `devfest${environment.year}`;
+    // Invites (by token), the session and the settings are public, so these need no credentials.
+    const [invite, session, showSchedule] = await Promise.all([
+      readJson<SpeakerInvite | null>(publicDatabase(`${base}/speakerInvites/${token}`)),
+      readJson<Session | null>(publicDatabase(`${base}/schedule/${sessionKey}`)),
+      readJson<boolean | null>(publicDatabase(`${base}/settings/showSchedule`)),
+    ]);
+    if (!invite?.speaker || !SESSION_KEY.test(invite.speaker)) {
+      res.status(404).json({ error: 'No such invite' });
+      return;
+    }
+    if (!presents(session, invite.speaker)) {
+      res.status(403).json({ error: "You're not a speaker on this session" });
+      return;
+    }
+    if (!timeConfirmationDue(session, showSchedule === true)) {
+      res.status(409).json({ error: "This session's time isn't set yet" });
+      return;
+    }
+    const db = await serviceDatabase();
+    if (!db) {
+      res.status(503).json({ error: 'Confirming times is not configured on this server' });
+      return;
+    }
+    const slot = slotOf(session);
+    await readJson(
+      db(`${base}/timeConfirmations/${sessionKey}/${invite.speaker}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...slot, at: { '.sv': 'timestamp' }, via: 'speaker' }),
+      }),
+    );
+    res.json({ confirmed: slot });
+  } catch (error) {
+    console.error('Error confirming session time:', error);
+    res.status(502).json({ error: 'Unable to confirm the time' });
+  }
+});
+
 addVisitAnalytics(app);
 addCampaignRoutes(app);
+addLlmsRoutes(app);
 addVolunteerRoutes(app);
 
 /**

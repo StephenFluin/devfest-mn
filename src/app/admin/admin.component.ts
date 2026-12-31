@@ -20,6 +20,7 @@ const NAV = [
     label: 'Program',
     links: [
       { path: '/admin/sessions', label: 'Session planning' },
+      { path: '/admin/speakers', label: 'Speaker planning' },
       { path: '/admin/edit-log', label: 'Edit log' },
     ],
   },

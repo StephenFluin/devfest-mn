@@ -17,6 +17,7 @@ import { DATABASE, listResource, objectResource } from '../realtime-data/firebas
 import { AuthService } from '../realtime-data/auth.service';
 import { createSpeakerPromoCode } from '../speaker-invite/invite-email';
 import { placeholderSessionTitle } from '../speaker-invite/speaker-session-edit';
+import { slotOf, TimeConfirmations } from '../speaker-invite/speaker-checklist';
 import type { EditLogEntry, EditLogPath } from './edit-log';
 import { formatMinnesotaTime, travelMinutes } from './event-data';
 import { withRenderedMarkdown } from './markdown';
@@ -139,6 +140,20 @@ export interface Settings {
    * DEFAULT_TRAVEL_MINUTES while unset.
    */
   travelMinutes?: number;
+  /** The day the call for speakers opened, YYYY-MM-DD, shown on the CFP page. */
+  cfpOpens?: string;
+  /**
+   * The last day to submit a session, YYYY-MM-DD, until 11:59pm Central (see cfpStateAt). The call
+   * for speakers shows only while it's set and hasn't passed, so a new year leaves it unset until
+   * the CFP is announced.
+   */
+  cfpCloses?: string;
+  /** Where speakers submit a session. */
+  cfpLink?: string;
+  /** The volunteer sign-up page; the site invites volunteers only while it's set. */
+  volunteerLink?: string;
+  /** The attendee survey, linked on the home page on the day of the event. */
+  surveyLink?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -179,7 +194,8 @@ export class DataService {
   /** Whether rooms come from the database rather than the environment defaults. */
   roomsSaved = computed(() => this.savedRooms().length > 0);
 
-  private settings = objectResource<Settings>(() => this.ref('settings'), {
+  /** The admins' site-wide settings, from Site settings; empty while unset or unreadable. */
+  settings = objectResource<Settings>(() => this.ref('settings'), {
     initialValue: {},
     transferKey: `settings-${this.year}`,
     localStorageKey: `settingsCache${this.year}`,
@@ -217,8 +233,22 @@ export class DataService {
   /** Minutes back-to-back talks end before the next one, which admins set on Site settings. */
   travelMinutes = computed(() => travelMinutes(this.settings()));
 
-  /** Changes a site-wide setting for everyone right away. Admins only; the database rules check. */
-  setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  /** The call for speakers' close date (YYYY-MM-DD), or undefined until it's announced. */
+  cfpCloses = computed(() => this.settings().cfpCloses);
+  /** The call for speakers' open date (YYYY-MM-DD), if set. */
+  cfpOpens = computed(() => this.settings().cfpOpens);
+  /** Where speakers submit a session, if set. */
+  cfpLink = computed(() => this.settings().cfpLink);
+  /** The volunteer sign-up page, or undefined until sign-ups open. */
+  volunteerLink = computed(() => this.settings().volunteerLink);
+  /** The attendee survey, or undefined until there is one. */
+  surveyLink = computed(() => this.settings().surveyLink);
+
+  /**
+   * Changes a site-wide setting for everyone right away, or clears it with null. Admins only; the
+   * database rules check.
+   */
+  setSetting<K extends keyof Settings>(key: K, value: Settings[K] | null) {
     return set(this.ref(`settings/${key}`), value);
   }
 
@@ -271,6 +301,14 @@ export class DataService {
   publishedSpeakers = computed(() =>
     this.speakers().filter((speaker) => speaker.published && speaker.name),
   );
+
+  /**
+   * Speakers' time confirmations, by session then speaker (see speaker-invite/speaker-checklist).
+   * Anyone can read them, like the schedule they describe; speakers confirm through the server.
+   */
+  timeConfirmations = objectResource<TimeConfirmations>(() => this.ref('timeConfirmations'), {
+    initialValue: {},
+  });
 
   /** Sessions marked Published in the admin, which are the public ones. */
   publishedSchedule = computed(() => this.schedule().filter((session) => session.published));
@@ -378,6 +416,33 @@ export class DataService {
       : this.schedule().find((session) => session.$key === key);
   }
 
+  /** For an organizer: confirms a speaker's time for a session, e.g. after they said so by email. */
+  async confirmTime(session: Session, speakerKey: string) {
+    await set(this.ref(`timeConfirmations/${session.$key}/${speakerKey}`), {
+      ...slotOf(session),
+      at: serverTimestamp(),
+      via: 'admin',
+    });
+    await this.recordTimeConfirmation(session, speakerKey);
+  }
+
+  /**
+   * Adds a time confirmation to the session's edit log, once it's saved. Whoever is signed in made
+   * it: an organizer, or someone with the speaker's link.
+   */
+  recordTimeConfirmation(session: Session, speakerKey: string) {
+    const name = this.speaker(speakerKey)?.name || 'Speaker';
+    const slot = `${formatMinnesotaTime(session.startTime)} in ${session.room}`;
+    return this.recordEdit(
+      'schedule',
+      session.$key,
+      'update',
+      session,
+      { timeConfirmed: `${name}: ${slot}` },
+      speakerKey,
+    );
+  }
+
   /**
    * Adds a change to a speaker or session to the edit log (see shared/edit-log.ts): what changed
    * between `before` and the fields written in `after` (none for a delete), and who is signed in.
@@ -392,7 +457,7 @@ export class DataService {
     key: string,
     action: EditLogEntry['action'],
     before: Speaker | Session | undefined,
-    after?: Partial<Speaker & Session>,
+    after?: Partial<Speaker & Session> & { timeConfirmed?: string },
     speaker?: string,
   ) {
     try {

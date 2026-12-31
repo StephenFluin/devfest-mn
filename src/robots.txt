@@ -3,3 +3,5 @@ Disallow: /admin
 Disallow: /speaker-edit
 
 Sitemap: https://devfest.mn/sitemap.xml
+
+# The event as Markdown for AI assistants: https://devfest.mn/llms.txt

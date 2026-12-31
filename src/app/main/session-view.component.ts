@@ -11,6 +11,7 @@ import { OurMeta } from '../our-meta.service';
 import { SessionDetailsComponent } from './session-details.component';
 import { environment } from '../../environments/environment';
 import { sessionEvent } from '../shared/event-data';
+import { sessionMarkdownUrl } from '../shared/llms';
 
 @Component({
   templateUrl: './session-view.component.html',
@@ -54,6 +55,8 @@ export class SessionViewComponent {
       if (session?.title) {
         meta.setTitle(session.title);
         meta.setCanonical(`schedule/${session.$key}/${slugify(session.title)}`);
+        // Only published sessions have a Markdown copy; an admin previewing one gets no link.
+        meta.setMarkdown(session.published ? sessionMarkdownUrl(session) : null);
         if (session.description) {
           meta.setDescription(summarize(session.description));
         }
