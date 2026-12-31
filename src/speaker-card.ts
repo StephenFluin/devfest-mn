@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
-import montserrat400 from '@fontsource/montserrat/files/montserrat-latin-400-normal.woff';
-import montserrat700 from '@fontsource/montserrat/files/montserrat-latin-700-normal.woff';
+import montserrat400 from '@fontsource/montserrat/files/montserrat-latin-400-normal.woff2';
+import montserrat700 from '@fontsource/montserrat/files/montserrat-latin-700-normal.woff2';
 import { environment } from './environments/environment';
 
 /**
