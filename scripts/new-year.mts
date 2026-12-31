@@ -9,6 +9,8 @@
 //   backend   Creates the App Hosting backend, deploying a branch of the GitHub repository. The first
 //             run prints a link to authorize GitHub in a browser; open it, then run the step again.
 //   secrets   Copies the App Hosting secrets from last year's project, without showing them.
+//   ci        Lets the Buildkite pipeline deploy the security rules when main changes (see
+//             scripts/deploy-rules.mts), without a stored key.
 //   domain    Connects <year>.devfest.mn to the backend and adds its DNS records.
 //   status    Shows what exists, the domain's state and the latest rollouts. Changes nothing.
 //
@@ -33,7 +35,7 @@ const option = (name: string, fallback = '') => {
   return index >= 0 ? (args[index + 1] ?? '') : fallback;
 };
 const year = option('--year');
-const STEPS = ['project', 'code', 'backend', 'secrets', 'domain', 'status'];
+const STEPS = ['project', 'code', 'backend', 'secrets', 'ci', 'domain', 'status'];
 if (!STEPS.includes(step) || !/^20\d\d$/.test(year)) {
   console.error(`Usage: node scripts/new-year.mts <${STEPS.join('|')}> --year <year> [--apply]`);
   process.exit(1);
@@ -75,6 +77,7 @@ const SERVICES = [
   'run',
   'secretmanager',
   'storage',
+  'sts',
   // Browser error reporting (src/app/crashlytics.ts).
   'clienttelemetry',
   'firebasecrashlytics',
@@ -624,6 +627,134 @@ async function copySecrets() {
   );
 }
 
+/**
+ * Trusts one job, the pipeline's deploy-rules step on main, to act as a service account that can
+ * change the security rules. Google checks the identity Buildkite signs for each job.
+ */
+async function setUpCi() {
+  const services = ['iam', 'iamcredentials', 'sts'].map((name) => `${name}.googleapis.com`);
+  const enabled = gcloud(
+    'services',
+    'list',
+    '--enabled',
+    `--project=${project}`,
+    '--format=value(config.name)',
+  ).split('\n');
+  const missing = services.filter((name) => !enabled.includes(name));
+  await ensure(`APIs ${services.join(', ')}`, !missing.length, () =>
+    gcloud('services', 'enable', ...missing, `--project=${project}`),
+  );
+
+  const deployer = `rules-deployer@${project}.iam.gserviceaccount.com`;
+  const IAM = 'https://iam.googleapis.com/v1';
+  const number = gcloud('projects', 'describe', project, '--format=value(projectNumber)');
+  const hasAccount = !!(await api(`${IAM}/projects/${project}/serviceAccounts/${deployer}`));
+  await ensure(`Service account ${deployer}`, hasAccount, () =>
+    gcloud(
+      'iam',
+      'service-accounts',
+      'create',
+      'rules-deployer',
+      '--display-name=Deploys security rules from Buildkite',
+      `--project=${project}`,
+    ),
+  );
+  const policy: Json = JSON.parse(
+    gcloud('projects', 'get-iam-policy', project, '--format=json'),
+  ).bindings;
+  // The smallest predefined roles that can change each kind of rules. The database one can also
+  // read and write the data, which is why only one step on main may use it.
+  for (const role of ['roles/firebasedatabase.admin', 'roles/firebaserules.admin']) {
+    const member = `serviceAccount:${deployer}`;
+    const has = policy.some((b: Json) => b.role === role && b.members.includes(member));
+    await ensure(`  ${role}`, has, () =>
+      retry(() =>
+        gcloud(
+          'projects',
+          'add-iam-policy-binding',
+          project,
+          `--member=${member}`,
+          `--role=${role}`,
+          '--condition=None',
+        ),
+      ),
+    );
+  }
+
+  const where = ['--location=global', `--project=${project}`];
+  const poolName = `projects/${number}/locations/global/workloadIdentityPools/buildkite`;
+  await ensure('Identity pool buildkite', !!(await findPool(`${IAM}/${poolName}`)), () =>
+    gcloud(
+      'iam',
+      'workload-identity-pools',
+      'create',
+      'buildkite',
+      '--display-name=Buildkite',
+      ...where,
+    ),
+  );
+  const provider = `${IAM}/${poolName}/providers/buildkite`;
+  await ensure('Trust in the deploy-rules step on main', !!(await findPool(provider)), () =>
+    retry(() =>
+      gcloud(
+        'iam',
+        'workload-identity-pools',
+        'providers',
+        'create-oidc',
+        'buildkite',
+        '--workload-identity-pool=buildkite',
+        '--issuer-uri=https://agent.buildkite.com',
+        // Buildkite's own subject has the commit in it, and is longer than Google allows.
+        '--attribute-mapping=google.subject=assertion.pipeline_slug',
+        "--attribute-condition=assertion.organization_slug == 'stephen-fluin' && " +
+          "assertion.pipeline_slug == 'devfest-mn' && assertion.build_branch == 'main' && " +
+          "assertion.step_key == 'deploy-rules'",
+        ...where,
+      ),
+    ),
+  );
+  const principal = `principal://iam.googleapis.com/${poolName}/subject/devfest-mn`;
+  const user = 'roles/iam.workloadIdentityUser';
+  const accountPolicy: Json[] = hasAccount
+    ? (JSON.parse(
+        gcloud(
+          'iam',
+          'service-accounts',
+          'get-iam-policy',
+          deployer,
+          `--project=${project}`,
+          '--format=json',
+        ),
+      ).bindings ?? [])
+    : [];
+  await ensure(
+    'That step may act as the service account',
+    accountPolicy.some((b) => b.role === user && b.members.includes(principal)),
+    () =>
+      retry(() =>
+        gcloud(
+          'iam',
+          'service-accounts',
+          'add-iam-policy-binding',
+          deployer,
+          `--member=${principal}`,
+          `--role=${user}`,
+          `--project=${project}`,
+        ),
+      ),
+  );
+}
+
+/** An identity pool or provider, or undefined if there isn't one; Google answers 403 for some. */
+async function findPool(url: string): Promise<Json> {
+  try {
+    return await api(url);
+  } catch (error) {
+    if (/: 403 .*may not exist/.test(error.message)) return undefined;
+    throw error;
+  }
+}
+
 interface DnsRecord {
   domainName: string;
   type: string;
@@ -739,6 +870,7 @@ const steps: Record<string, () => Promise<void>> = {
   code: updateCode,
   backend: setUpBackend,
   secrets: copySecrets,
+  ci: setUpCi,
   domain: setUpDomain,
   status: showStatus,
 };

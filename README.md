@@ -72,8 +72,9 @@ a spec beside any new logic of that kind.
 
 Every push and pull request is built by the [`devfest-mn` Buildkite
 pipeline](https://buildkite.com/stephen-fluin/devfest-mn), which runs three steps in parallel: lint and
-formatting, the unit tests, and a production build. The steps are in `.buildkite/pipeline.yml`. The pipeline
-doesn't deploy anything, and its agents have no Java or Chrome, so it can't run the Firebase emulators or
+formatting, the unit tests, and a production build. On `main`, a fourth step then deploys the security rules (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)). The steps are in
+`.buildkite/pipeline.yml`. The agents have no Java or Chrome, so they can't run the Firebase emulators or
 browser tests.
 
 ### Things to know when changing the code
@@ -118,13 +119,23 @@ the website. Each year has its own Firebase project and backend:
 `node scripts/new-year.mts status --year <year>` shows which branch a year's backend deploys, its latest
 rollouts, and the state of its domain.
 
-Database and Storage security rules (`database.rules.json` and `storage.rules`) aren't deployed by App
-Hosting. To change them, sign in and deploy just the rules. The Firebase CLI is a project dependency, so run it
-with `npx` rather than installing it globally:
+App Hosting doesn't deploy the Database and Storage security rules (`database.rules.json` and `storage.rules`).
+Buildkite does: after a merge to `main` passes its checks, the **Deploy rules** step runs
+`scripts/deploy-rules.mts`, which deploys whichever rules differ from the live ones. So edit the rules in the
+repository, not in the Firebase console, where the next merge would replace them. No key is stored: Google trusts that
+one step, on `main` only, which `node scripts/new-year.mts ci` sets up.
+
+The rules and the site go live separately, a few minutes apart and in either order. When a change needs both, make the
+new rules work with the old code too, or expect errors in between.
+
+To see whether the live rules match your checkout, without changing them (needs `gcloud auth login`):
 
 ```bash
-npx firebase login
+node scripts/deploy-rules.mts --check
 ```
+
+The `2026` branch has no such step. Deploy its rules by hand, from a checkout of that branch, after
+`npx firebase login`:
 
 ```bash
 npx firebase deploy --only database,storage
@@ -176,26 +187,33 @@ in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
    node scripts/new-year.mts secrets --year 2028 --apply
    ```
 
-6. **Connect `2028.devfest.mn`** and add its DNS records:
+6. **Let Buildkite deploy the security rules** when `main` changes. Do this before step 8, or its **Deploy rules**
+   step fails:
+
+   ```bash
+   node scripts/new-year.mts ci --year 2028 --apply
+   ```
+
+7. **Connect `2028.devfest.mn`** and add its DNS records:
 
    ```bash
    node scripts/new-year.mts domain --year 2028 --apply
    ```
 
-7. **Merge the changes from step 3** into `main`, which deploys the site. Check on it, and the domain, with:
+8. **Merge the changes from step 3** into `main`, which deploys the site. Check on it, and the domain, with:
 
    ```bash
    node scripts/new-year.mts status --year 2028
    ```
 
-8. **Set up the year** on the admin's Site settings page (see
+9. **Set up the year** on the admin's Site settings page (see
    [Site settings through the year](#site-settings-through-the-year)), starting with the event date. A new year
    starts with the date to be announced, the preview banner on, ticket sales off, the call for speakers
    unannounced, volunteer sign-ups closed, no survey link, the schedule hidden, and the Sponsor
    link on. Add the other organizers on the Admins page.
 
-9. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
-   Until then, errors in visitors' browsers aren't recorded.
+10. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
+    Until then, errors in visitors' browsers aren't recorded.
 
 Some things can't be scripted, because they need deciding first:
 
