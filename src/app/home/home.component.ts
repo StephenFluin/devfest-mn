@@ -11,6 +11,7 @@ import { OurMeta } from '../our-meta.service';
 import { cfpCountdown, cfpState } from '../shared/cfp-deadline';
 import { dayOf } from '../shared/day-of';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
+import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 import { VenueComponent } from './venue.component';
 import { DataService } from '../shared/data.service';
 import { equalTo, orderByChild, query } from 'firebase/database';
@@ -85,6 +86,7 @@ export class HomeComponent {
   cfp = cfpState();
   dayOf = dayOf();
   ticketsOnSale = ticketsOnSale();
+  volunteerSignUpsOpen = volunteerSignUpsOpen();
   slugify = slugify;
   ds = inject(DataService);
 

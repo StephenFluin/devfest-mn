@@ -27,6 +27,16 @@ export const MainRoutes: Routes = [
     },
   },
   {
+    path: 'volunteer',
+    loadComponent: () =>
+      import('./volunteer/volunteer.component').then((m) => m.VolunteerComponent),
+    data: {
+      title: 'Volunteer',
+      description:
+        'Volunteer at DevFestMN 2026: pick a shift helping set up, check people in, or clean up.',
+    },
+  },
+  {
     path: 'conduct',
     loadComponent: () => import('./conduct/conduct.component').then((m) => m.ConductComponent),
     data: { title: 'Code of Conduct' },

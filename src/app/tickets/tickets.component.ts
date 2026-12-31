@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import { DataService } from '../shared/data.service';
 import { ticketSalesEnd } from '../shared/event-data';
 import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
+import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 @Component({
   selector: 'app-tickets',
@@ -27,7 +28,9 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
           <a routerLink="/speakers">See the speakers and talks</a> ·
           <a routerLink="/refunds">Refund policy</a> ·
           <a routerLink="/conduct">Code of conduct</a>
-          @if (ds.volunteerLink(); as volunteerLink) {
+          @if (volunteerSignUpsOpen()) {
+            · <a routerLink="/volunteer">Volunteer for a free ticket</a>
+          } @else if (ds.volunteerLink(); as volunteerLink) {
             · <a [href]="volunteerLink">Volunteer for a free ticket</a>
           }
         </p>
@@ -72,6 +75,7 @@ import { TicketEmbedComponent } from '../ticket-embed/ticket-embed.component';
 export class TicketsComponent {
   environment = environment;
   ds = inject(DataService);
+  volunteerSignUpsOpen = volunteerSignUpsOpen();
   /**
    * Whether the event is still ahead, through the end of the event day. Rendered only in the
    * browser (see app.routes.server.ts), so its own clock decides.

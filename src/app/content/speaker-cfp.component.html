@@ -229,7 +229,9 @@
         If you have a question, shoot us an email at
         <a [href]="'mailto:' + environment.contactEmail">{{ environment.contactEmail }}</a>
         (just don't use this to submit a proposal). Interested in volunteering instead?
-        @if (ds.volunteerLink(); as volunteerLink) {
+        @if (volunteerSignUpsOpen()) {
+          <a routerLink="/volunteer">Pick a volunteer shift</a>.
+        } @else if (ds.volunteerLink(); as volunteerLink) {
           Sign up through our <a [href]="volunteerLink">volunteer sign up</a>.
         } @else {
           We'll open volunteer sign-ups closer to the event. Email

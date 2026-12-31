@@ -35,6 +35,8 @@ import { UntypedJson } from './app/shared/untyped-json';
 import { BurndownOrder, discountKey, DiscountUsage, PROMO_CODE } from './app/shared/campaign';
 import { addCampaignRoutes } from './campaign-routes';
 import { addLlmsRoutes } from './llms-routes';
+import { addVolunteerRoutes, sendShiftCalendar } from './volunteer-routes';
+import { volunteerSignUpsOpenAt } from './app/shared/volunteering';
 
 // Set timezone to Central Time for SSR
 process.env['TZ'] = 'America/Chicago';
@@ -118,6 +120,9 @@ async function sitemapEntries(): Promise<SitemapEntry[]> {
   ]);
   if (cfpStateAt(settings) === 'open') entries.push({ path: 'speaker-cfp' });
   if (settings.showSponsor !== false) entries.push({ path: 'sponsors' });
+  if (volunteerSignUpsOpenAt(settings.volunteerSignUpsOpen, Date.now())) {
+    entries.push({ path: 'volunteer' });
+  }
   const schedule = allSessions.filter(([, session]) => session.published);
   // Speaker pages show their sessions and session pages show their speakers, so each page changes
   // when either side is saved.
@@ -284,6 +289,11 @@ app.get('/calendar/:file', async (req, res) => {
     return;
   }
   try {
+    // A volunteer's Shift, from /volunteer.
+    if (key.startsWith('volunteer-')) {
+      await sendShiftCalendar(res, key.slice('volunteer-'.length));
+      return;
+    }
     const response = await fetch(
       `${environment.firebaseConfig.databaseURL}/devfest${environment.year}/schedule.json`,
     );
@@ -1049,6 +1059,7 @@ app.post('/api/speaker-edit/:token/sessions/:session/confirm-time', async (req, 
 addVisitAnalytics(app);
 addCampaignRoutes(app);
 addLlmsRoutes(app);
+addVolunteerRoutes(app);
 
 /**
  * Serve static files from /browser. Build output with a content hash in its name (main-AB12cd34.js)
