@@ -58,7 +58,7 @@ export function checkoutAttribution(): Record<string, string> {
   };
 }
 
-/** Call when the visitor follows a link to the external call for papers form. */
+/** Call when the visitor follows a link to the session submission form. */
 export function trackVisitCfp() {
   if (!activeSession()) startSession(location.pathname);
   session = { ...session!, last: Date.now(), engaged: true };

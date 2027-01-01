@@ -65,6 +65,16 @@ export const MainRoutes: Routes = [
     },
   },
   {
+    path: 'speaker-cfp/submit',
+    canDeactivate: [confirmLeavingUnsaved],
+    loadComponent: () =>
+      import('./content/proposal-form.component').then((m) => m.ProposalFormComponent),
+    data: {
+      title: 'Submit a Session',
+      description: `Submit a session to speak at DevFestMN ${environment.year}.`,
+    },
+  },
+  {
     path: 'gallery',
     loadComponent: () => import('./gallery/gallery.component').then((m) => m.GalleryComponent),
     data: {

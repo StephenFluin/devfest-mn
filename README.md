@@ -72,8 +72,9 @@ a spec beside any new logic of that kind.
 
 Every push and pull request is built by the [`devfest-mn` Buildkite
 pipeline](https://buildkite.com/stephen-fluin/devfest-mn), which runs three steps in parallel: lint and
-formatting, the unit tests, and a production build. The steps are in `.buildkite/pipeline.yml`. The pipeline
-doesn't deploy anything, and its agents have no Java or Chrome, so it can't run the Firebase emulators or
+formatting, the unit tests, and a production build. On `main`, a fourth step then deploys the security rules (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)). The steps are in
+`.buildkite/pipeline.yml`. The agents have no Java or Chrome, so they can't run the Firebase emulators or
 browser tests.
 
 ### Things to know when changing the code
@@ -88,8 +89,10 @@ browser tests.
   `centralUtcOffset`, and `withOffset` for session start times, since older sessions were saved without a
   time zone.
 - **Published or not.** Admins see unpublished speakers and sessions; everyone else sees only published
-  ones. Public pages read `publishedSchedule()`, while `schedule()` includes unpublished sessions for admin
-  views.
+  ones. The database rules enforce it: a public read of either list must ask for only published ones, as
+  `DataService` and `publishedItems()` on the server do. Speaker links get their unpublished data from the
+  server. In components, public pages read `publishedSchedule()`, while `schedule()` includes unpublished
+  sessions for admin views.
 - **Where settings live.** What's fixed for the year (Firebase config, venue, Eventbrite event)
   is in `src/environments/environment.ts`, whose top comment says why each stays there (see
   [Yearly updates](#yearly-updates)). What admins change during the year (the event date, the call for speakers, ticket
@@ -116,13 +119,23 @@ the website. Each year has its own Firebase project and backend:
 `node scripts/new-year.mts status --year <year>` shows which branch a year's backend deploys, its latest
 rollouts, and the state of its domain.
 
-Database and Storage security rules (`database.rules.json` and `storage.rules`) aren't deployed by App
-Hosting. To change them, sign in and deploy just the rules. The Firebase CLI is a project dependency, so run it
-with `npx` rather than installing it globally:
+App Hosting doesn't deploy the Database and Storage security rules (`database.rules.json` and `storage.rules`).
+Buildkite does: after a merge to `main` passes its checks, the **Deploy rules** step runs
+`scripts/deploy-rules.mts`, which deploys whichever rules differ from the live ones. So edit the rules in the
+repository, not in the Firebase console, where the next merge would replace them. No key is stored: Google trusts that
+one step, on `main` only, which `node scripts/new-year.mts ci` sets up.
+
+The rules and the site go live separately, a few minutes apart and in either order. When a change needs both, make the
+new rules work with the old code too, or expect errors in between.
+
+To see whether the live rules match your checkout, without changing them (needs `gcloud auth login`):
 
 ```bash
-npx firebase login
+node scripts/deploy-rules.mts --check
 ```
+
+The `2026` branch has no such step. Deploy its rules by hand, from a checkout of that branch, after
+`npx firebase login`:
 
 ```bash
 npx firebase deploy --only database,storage
@@ -174,26 +187,33 @@ in with `gcloud auth login` and `npx firebase login`. The examples set up 2028.
    node scripts/new-year.mts secrets --year 2028 --apply
    ```
 
-6. **Connect `2028.devfest.mn`** and add its DNS records:
+6. **Let Buildkite deploy the security rules** when `main` changes. Do this before step 8, or its **Deploy rules**
+   step fails:
+
+   ```bash
+   node scripts/new-year.mts ci --year 2028 --apply
+   ```
+
+7. **Connect `2028.devfest.mn`** and add its DNS records:
 
    ```bash
    node scripts/new-year.mts domain --year 2028 --apply
    ```
 
-7. **Merge the changes from step 3** into `main`, which deploys the site. Check on it, and the domain, with:
+8. **Merge the changes from step 3** into `main`, which deploys the site. Check on it, and the domain, with:
 
    ```bash
    node scripts/new-year.mts status --year 2028
    ```
 
-8. **Set up the year** on the admin's Site settings page (see
+9. **Set up the year** on the admin's Site settings page (see
    [Site settings through the year](#site-settings-through-the-year)), starting with the event date. A new year
    starts with the date to be announced, the preview banner on, ticket sales off, the call for speakers
-   unannounced, volunteer sign-ups closed, no volunteer or survey link, the schedule hidden, and the Sponsor
+   unannounced, volunteer sign-ups closed, no survey link, the schedule hidden, and the Sponsor
    link on. Add the other organizers on the Admins page.
 
-9. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
-   Until then, errors in visitors' browsers aren't recorded.
+10. **Turn on error reporting**: open Crashlytics for the web app in the Firebase console, and finish its setup.
+    Until then, errors in visitors' browsers aren't recorded.
 
 Some things can't be scripted, because they need deciding first:
 
@@ -378,9 +398,8 @@ database.
 ## UTM funnel
 
 The admin UTM funnel page (`/admin/utm-funnel`) tables visits, engaged visits, ticket sales, and clicks through
-to the external CFP form by UTM source,
-medium, and campaign. A visit is credited to the last campaign the visitor arrived from in the past 30 days
-(the same attribution passed to Eventbrite checkout), or to the linking site when there's no campaign.
+to the session submission form by UTM source, medium, and campaign. A visit is credited to the last campaign
+the visitor arrived from in the past 30 days (the same attribution passed to Eventbrite checkout), or to the linking site when there's no campaign.
 
 The site records this itself rather than through Google Analytics. The browser sends small events to
 `/api/visit` (`src/app/visit-tracker.ts`), and the server writes them to `analytics/<year>/sessions`
@@ -466,8 +485,8 @@ Sessions have the same **Published** checkbox (in the session editor). Unpublish
 schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`; admins still see them on
 `/schedule` and `/sessions`, marked **Not published**, so they can lay out the day before announcing it. A
 session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
-unpublished. The flag only hides sessions on the site: like unpublished speakers, they can still be read from the
-database, so don't put anything secret in them.
+unpublished. The database rules keep unpublished sessions and speakers to admins, and to anyone holding the speaker's
+link.
 
 ### Markdown for AI assistants (llms.txt)
 
@@ -505,12 +524,11 @@ page needs the database rules deployed (see
 [How the site is built and deployed](#how-the-site-is-built-and-deployed)) once per year's project. Until a
 setting is saved it has its new-year default.
 
-- **Call for speakers** (`cfpOpens`, `cfpCloses`, `cfpLink`): the open and close dates and the submission form.
-  The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
-  then closes by itself. Leave the close date empty until the year's call for speakers is announced.
+- **Call for speakers** (`cfpOpens`, `cfpCloses`): the open and close dates. The call for speakers shows while the close date is set and hasn't passed, until 11:59pm Central on that day,
+  then closes by itself. Leave the close date empty until the year's call for speakers is announced. People
+  submit sessions on the site (see [Managing the call for speakers](#managing-the-call-for-speakers)).
 - **Volunteer sign-ups** (`volunteerSignUpsOpen`): links the site to `/volunteer` (see
-  [Managing volunteers](#managing-volunteers)). While it's off, the site links to the sign-up page on another
-  site (`volunteerLink`) if one is set, and otherwise says sign-ups are coming soon.
+  [Managing volunteers](#managing-volunteers)). While it's off, the site says sign-ups are coming soon.
 - **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
 
 The schedule, Sponsor link, ticket sales and travel time are covered below.
@@ -522,6 +540,7 @@ address. The rules are in `src/app/admin/page-stages.ts`:
 
 - **Ticket sales**: once `eventbriteEventId` is set, or while the site sells tickets through Stripe. `/admin`
   opens on it until the event, and otherwise on Site settings.
+- **Proposals**: once the call for speakers has a close date.
 - **Campaigns** and **UTM funnel**: while ticket sales are on.
 - **Rooms** and the public **Schedule** link: once there's a session, published or not.
 - **Feedback** and **Session scores**: from the event day on.
@@ -582,6 +601,48 @@ Two things happen by themselves, with nothing to switch:
 Read reviews in the admin under **Feedback** (`/admin/reports`: every rating and comment, by session) and
 **Session scores** (`/admin/session-report`: sessions ranked by their averages). A rating an attendee skipped or
 cleared is left out of that average rather than counted as zero.
+
+### Managing the call for speakers
+
+Set a close date on Site settings (`/admin/settings`) to open the call for speakers. While it's open, people
+submit sessions at `/speaker-cfp/submit`. It takes a Google sign-in, so they can come back to change or withdraw
+what they sent until submissions close, and still read it afterwards. One person can have up to 5 sessions in at once, each with
+up to 2 co-speakers. Nobody can see anyone else's. The form asks for a LinkedIn profile (or another one, for people not on LinkedIn), where they live,
+and links to past talks and other work. Location and past work are for reviewers only, and never go on the site.
+
+**Proposals** in the admin has three steps. Admins recommend, then one of them decides, then someone sends the emails:
+
+1. **My review** (`/admin/proposals`): each admin marks proposals **Recommend accept**, **Maybe**, or **Recommend
+   reject**, with an optional comment, and drags the first two groups into their own ranking. It shows only your
+   own opinions, and decides nothing.
+2. **Results** (`/admin/proposals/results`, or **View results**): everyone's reviews together, strongest first (by
+   recommendations, then rankings). Here an admin makes the final decision:
+   - **Accept** adds an unpublished speaker and session, copied from the proposal, and a private speaker link. A
+     person's later proposals go to the same speaker, and so do those of someone already invited at that email.
+     Co-speakers each get their own speaker and link.
+   - **Waitlist** and **Reject** only record the decision.
+   - Until the email goes out, a decision can change. Taking back an acceptance deletes the session it made, and
+     the speakers it made if nothing else uses them.
+3. **Send decisions** (`/admin/proposals/send`): read the exact emails, then send them. Each person gets one email
+   about all their proposals, so it waits until every one of theirs is decided. After that the decision stays,
+   except that a waitlisted proposal can still be accepted or rejected, which sends a second email. If sending
+   fails partway, sending again skips anyone who already got theirs.
+
+Accepted speakers answer **Yes, I'll be there** or **I can't make it** on their speaker link. Results shows the answers,
+and the team is emailed when someone can't make it.
+
+- The proposal as it was when decided is kept with the decision. Later edits don't change it, or the session.
+- Submitters see **Accepted**, **Waitlisted**, or **Not selected** on `/speaker-cfp/submit` only once they've been emailed.
+- They can withdraw until they've been told a final answer, even after submissions close.
+- Admins can't review or decide on proposals they'd be a speaker on, and the page hides those reviews from them.
+  They could still read them in the database.
+
+Submissions go through the server (`src/proposal-routes.ts`), and so do decisions and their emails
+(`src/decision-routes.ts`), which save with its own service account. So with `npm start` locally, they fail unless
+`FIREBASE_DATABASE_EMULATOR_HOST` points at the Realtime Database emulator. The data lives under `devfest<year>`:
+`proposals` (admins and each submitter, their own), and `proposalReviews`, `proposalDecisions`, and
+`speakerResponses` (admins only). This needs the database rules deployed (see
+[How the site is built and deployed](#how-the-site-is-built-and-deployed)).
 
 ### Managing volunteers
 

@@ -98,11 +98,14 @@ export function objectResource<T>(query: () => Query | undefined, options: RtdbO
   return rtdbResource<T>(query, (snapshot) => snapshot.val() ?? options.initialValue, options);
 }
 
-/** Children in query order; object values get their key copied into `keyField`. */
+/**
+ * Children in query order, or by their `sortBy` field if given; object values get their key copied
+ * into `keyField`.
+ */
 export function listResource<T>(
   query: () => Query | undefined,
   keyField: string,
-  options: Omit<RtdbOptions<T[]>, 'initialValue'> = {},
+  { sortBy, ...options }: Omit<RtdbOptions<T[]>, 'initialValue'> & { sortBy?: keyof T } = {},
 ) {
   return rtdbResource<T[]>(
     query,
@@ -114,6 +117,10 @@ export function listResource<T>(
           value !== null && typeof value === 'object' ? { ...value, [keyField]: child.key } : value,
         );
       });
+      if (sortBy) {
+        const text = (item: T) => String(item[sortBy] ?? '');
+        items.sort((a, b) => (text(a) < text(b) ? -1 : text(a) > text(b) ? 1 : 0));
+      }
       return items;
     },
     { initialValue: [], ...options },

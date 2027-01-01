@@ -24,7 +24,7 @@ export interface VisitSession {
   engaged?: boolean;
   /** Eventbrite order IDs completed during the visit. */
   orders?: Record<string, true>;
-  /** Clicked through to the external call for papers form. */
+  /** Clicked through to the session submission form. */
   cfp?: boolean;
 }
 

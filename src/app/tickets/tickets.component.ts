@@ -38,8 +38,6 @@ import { TicketCheckoutComponent } from './ticket-checkout.component';
           <a routerLink="/conduct">Code of conduct</a>
           @if (volunteerSignUpsOpen()) {
             · <a routerLink="/volunteer">Volunteer for a free ticket</a>
-          } @else if (ds.volunteerLink(); as volunteerLink) {
-            · <a [href]="volunteerLink">Volunteer for a free ticket</a>
           }
         </p>
       } @else {

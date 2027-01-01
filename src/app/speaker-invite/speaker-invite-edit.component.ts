@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
   linkedSignal,
   PLATFORM_ID,
@@ -16,7 +17,7 @@ import { signInAnonymously } from 'firebase/auth';
 import { get, set } from 'firebase/database';
 
 import { environment } from '../../environments/environment';
-import { DataService, Speaker, SpeakerInvite } from '../shared/data.service';
+import { DataService, Session, Speaker, SpeakerInvite } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
 import { SpeakerKitComponent } from './speaker-kit.component';
 import { SpeakerSessionsComponent } from './speaker-sessions.component';
@@ -63,6 +64,84 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
                 Anyone with this page's link can edit your profile, so please keep it private.
               </p>
             </header>
+
+            @for (item of responses(); track item.session.$key) {
+              <section class="card response" [attr.aria-labelledby]="'answer-' + item.session.$key">
+                <h2 [id]="'answer-' + item.session.$key">
+                  @switch (item.status) {
+                    @case ('waiting') {
+                      Will you speak?
+                    }
+                    @case ('confirmed') {
+                      You're speaking!
+                    }
+                    @case ('declined') {
+                      You can't make it
+                    }
+                  }
+                </h2>
+                @switch (item.status) {
+                  @case ('waiting') {
+                    <p>
+                      We accepted <strong>{{ item.session.title }}</strong>. Please tell us whether
+                      you can give it.
+                    </p>
+                  }
+                  @case ('confirmed') {
+                    <p>
+                      You confirmed <strong>{{ item.session.title }}</strong>. Thanks!
+                    </p>
+                  }
+                  @case ('declined') {
+                    <p>
+                      You told us you can't give <strong>{{ item.session.title }}</strong>. If that
+                      changes, email <a href="mailto:info@devfest.mn">info&#64;devfest.mn</a>.
+                    </p>
+                  }
+                }
+                @if (item.status !== 'declined') {
+                  <div class="answers">
+                    @if (declining() === item.session.$key) {
+                      <p>
+                        We'll offer your place to someone else, so you can't undo this here. Are you
+                        sure?
+                      </p>
+                      <button
+                        type="button"
+                        [disabled]="!!responding()"
+                        (click)="respond(item.session, 'declined')"
+                      >
+                        Yes, I can't make it
+                      </button>
+                      <button type="button" class="plain" (click)="declining.set('')">
+                        Never mind
+                      </button>
+                    } @else {
+                      @if (item.status === 'waiting') {
+                        <button
+                          type="button"
+                          [disabled]="!!responding()"
+                          (click)="respond(item.session, 'confirmed')"
+                        >
+                          Yes, I'll be there
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="plain"
+                        [disabled]="!!responding()"
+                        (click)="declining.set(item.session.$key)"
+                      >
+                        I can't make it
+                      </button>
+                    }
+                  </div>
+                }
+              </section>
+            }
+            @if (responseError(); as error) {
+              <p role="alert">Sorry, that didn't work: {{ error }}</p>
+            }
 
             @if (checklist(); as list) {
               <app-speaker-checklist
@@ -393,6 +472,29 @@ import { isSpeakerBioLocked, SPEAKER_EDITABLE, SPEAKER_LIMITS } from './speaker-
     .kit h2 {
       margin-top: 16px;
     }
+    .response h2,
+    .response p {
+      text-align: left;
+    }
+    .answers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+    }
+    .answers p {
+      flex-basis: 100%;
+      margin: 0;
+    }
+    .answers button {
+      margin: 0;
+    }
+    button.plain {
+      padding: 0;
+      background: none;
+      color: var(--color-heading);
+      text-decoration: underline;
+    }
     .unsaved-bar {
       display: none;
     }
@@ -448,7 +550,7 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
   bioLocked = computed(
     () =>
       this.access.hasValue() &&
-      isSpeakerBioLocked(this.access.value(), this.ds.schedule(), this.now()),
+      isSpeakerBioLocked(this.access.value(), this.ds.allSessions(), this.now()),
   );
 
   /** Resolves to the invited speaker's key once this visitor may edit them. */
@@ -468,6 +570,7 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
       if (!(await this.authService.checkAdmin())) {
         await set(this.ds.ref(`speakerGrants/${uid}`), { token, speaker: invite.speaker });
       }
+      await this.ds.loadSpeakerLink(token);
       return invite.speaker;
     },
   });
@@ -504,6 +607,61 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
 
   constructor() {
     warnOnPageUnload(this);
+    if (this.isBrowser) {
+      // Picks up organizers' changes when the speaker comes back to the page.
+      const refresh = () => {
+        if (document.visibilityState === 'visible' && this.access.hasValue()) void this.reload();
+      };
+      document.addEventListener('visibilitychange', refresh);
+      inject(DestroyRef).onDestroy(() => {
+        document.removeEventListener('visibilitychange', refresh);
+        this.ds.speakerLink.set(undefined);
+      });
+    }
+  }
+
+  /** Reads the speaker and sessions again. What's on the page stays if that fails. */
+  private async reload() {
+    try {
+      await this.ds.loadSpeakerLink(this.token());
+    } catch (error) {
+      console.warn('Could not refresh the speaker page', error);
+    }
+  }
+
+  /** Sessions from accepted Proposals, and whether the speaker said they'll give them. */
+  responses = computed(() => {
+    const responses = this.ds.speakerLink()?.responses ?? {};
+    return (this.ds.speakerLink()?.sessions ?? [])
+      .filter((session) => responses[session.$key])
+      .map((session) => ({ session, status: responses[session.$key] }));
+  });
+  responding = signal('');
+  responseError = signal('');
+  /** The session whose "I can't make it" is waiting to be confirmed. */
+  declining = signal('');
+
+  async respond(session: Session, response: 'confirmed' | 'declined') {
+    this.responding.set(session.$key);
+    this.responseError.set('');
+    try {
+      const answer = await fetch(
+        `/api/speaker-edit/${this.token()}/sessions/${encodeURIComponent(session.$key)}/response`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ response }),
+        },
+      );
+      const result = await answer.json().catch(() => ({}));
+      if (!answer.ok) throw new Error(result.error ?? `That didn't work (${answer.status})`);
+      this.declining.set('');
+      await this.reload();
+    } catch (error) {
+      this.responseError.set(error.message);
+    } finally {
+      this.responding.set('');
+    }
   }
 
   hasUnsavedChanges() {
@@ -613,6 +771,7 @@ export class SpeakerInviteEditComponent implements UnsavedChangesForm {
       }
       // Sync normalized values onto the working copy so it matches the saved record when RTDB echoes.
       Object.assign(speaker, payload);
+      await this.reload();
       this.status.set('Saved. Thanks!');
       // The server made the change; the edit log entry comes from here, where it's known who's
       // signed in.

@@ -1,4 +1,5 @@
 import type { Request, Response as ExpressResponse } from 'express';
+import { isVolunteerKey, volunteerKey } from './app/shared/volunteering';
 import { environment } from './environments/environment';
 import { googleAccessToken } from './google-credentials';
 
@@ -51,6 +52,65 @@ export function userDatabase(idToken: string): DatabaseFetch {
   };
 }
 
+/**
+ * Who a Firebase ID token says it's for. Unverified until a database read with the token has
+ * succeeded, as signedInPerson and requireAdmin do.
+ */
+function tokenClaims(idToken: string): { uid?: string; email?: string; name?: string } {
+  try {
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString());
+    const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+    return { uid: text(payload.sub), email: text(payload.email), name: text(payload.name) };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The person signed in with Google, and their own record at `path(key)`, or undefined after
+ * answering 401. The path must be one the rules let only that verified email (and admins) read, so
+ * a read with the caller's token both proves the token is genuine and gets their record.
+ */
+export async function signedInPerson<T>(
+  req: Request,
+  res: ExpressResponse,
+  path: (key: string) => string,
+): Promise<{ email: string; key: string; record: T | null } | undefined> {
+  const idToken = bearerToken(req);
+  const email = idToken && tokenClaims(idToken).email;
+  if (!email) {
+    res.status(401).json({ error: 'Sign in with Google first' });
+    return undefined;
+  }
+  const key = volunteerKey(email);
+  // The email isn't verified yet, and the read below is what verifies it, so it must not be able to
+  // redirect that read to a path anyone can read.
+  if (!isVolunteerKey(key)) {
+    res.status(401).json({ error: 'Sign in with Google again' });
+    return undefined;
+  }
+  const response = await userDatabase(idToken)(path(key));
+  if (response.status !== 200) {
+    res.status(401).json({ error: 'Sign in with Google again' });
+    return undefined;
+  }
+  return { email, key, record: await response.json() };
+}
+
+export interface AdminUser {
+  uid: string;
+  email: string;
+  displayName?: string;
+}
+
+/** Organizers copied on every email to a speaker, so they see what speakers were sent. */
+const SPEAKER_EMAIL_CC = ['cledwyn@gmail.com', 'stephen.fluin@gmail.com'];
+
+/** The CC list for an email to `to`, leaving out the speaker if they're an organizer too. */
+export function speakerEmailCc(to: string) {
+  return SPEAKER_EMAIL_CC.filter((cc) => cc.toLowerCase() !== to.trim().toLowerCase());
+}
+
 /** Only admins can read /admin, so reading it doubles as the permission check. */
 export async function isAdmin(db: DatabaseFetch): Promise<boolean> {
   return (await db('admin')).status === 200;
@@ -64,7 +124,7 @@ export async function requireAdmin(
   req: Request,
   res: ExpressResponse,
   action: string,
-): Promise<{ idToken: string; db: DatabaseFetch } | undefined> {
+): Promise<{ idToken: string; db: DatabaseFetch; user: AdminUser } | undefined> {
   const idToken = bearerToken(req);
   if (!idToken) {
     res.status(401).json({ error: 'Sign in first' });
@@ -75,7 +135,8 @@ export async function requireAdmin(
     res.status(403).json({ error: `Only admins can ${action}` });
     return undefined;
   }
-  return { idToken, db };
+  const { uid, email, name } = tokenClaims(idToken);
+  return { idToken, db, user: { uid: uid ?? '', email: email ?? '', displayName: name } };
 }
 
 /** The Realtime Database emulator, when FIREBASE_DATABASE_EMULATOR_HOST points at one. */
@@ -84,6 +145,24 @@ function emulatorUrl(path: string): string | undefined {
   if (!emulator) return undefined;
   const namespace = new URL(environment.firebaseConfig.databaseURL).hostname.split('.')[0];
   return `http://${emulator}/${path}.json?ns=${namespace}`;
+}
+
+/**
+ * Published speakers or sessions by key, with no credentials. The rules refuse a public read of
+ * either list unless it's limited to published ones, as this is.
+ */
+export async function publishedItems<T>(path: string): Promise<Record<string, T>> {
+  const filter = 'orderBy=%22published%22&equalTo=true';
+  const emulator = emulatorUrl(path);
+  return (
+    (await readJson<Record<string, T> | null>(
+      fetch(
+        emulator
+          ? `${emulator}&${filter}`
+          : `${environment.firebaseConfig.databaseURL}/${path}.json?${filter}`,
+      ),
+    )) ?? {}
+  );
 }
 
 /** Reads a publicly readable path (one the rules open with ".read": true), with no credentials. */

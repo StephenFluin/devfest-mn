@@ -51,6 +51,12 @@ export class AuthService {
     { initialValue: null },
   );
   isAdmin = computed(() => !!this.adminRecord());
+  /** Whether it's settled that whoever is here is an admin or isn't, so isAdmin won't change. */
+  adminKnown = computed(
+    () =>
+      this.user() !== undefined &&
+      (!this.uid() || this.adminRecord.loaded() || this.adminRecord.failed()),
+  );
 
   /**
    * Resolves once the first page has hydrated (the app is stable), or after HYDRATION_WAIT_MS.
