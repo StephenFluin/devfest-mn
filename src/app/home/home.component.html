@@ -85,8 +85,10 @@
         }
         <div class="callout">Getting There</div>
         <p>
-          See <a href="#venue">the venue map, parking, and directions to the rooms</a> below. Follow
-          the DevFestMN signs to the registration table on the ground floor.
+          @if (showsVenueDetails()) {
+            See <a href="#venue">the venue map, parking, and directions to the rooms</a> below.
+          }
+          Follow the DevFestMN signs to the registration table on the ground floor.
         </p>
         <div class="callout">Wi-Fi</div>
         <p>Guest Wi-Fi details will be posted at the registration table.</p>
@@ -378,10 +380,12 @@
     </section>
   }
 
-  <section id="venue">
-    <div>
-      <h2>Getting There</h2>
-      <app-venue-info></app-venue-info>
-    </div>
-  </section>
+  @if (showsVenueDetails()) {
+    <section id="venue">
+      <div>
+        <h2>Getting There</h2>
+        <app-venue-info></app-venue-info>
+      </div>
+    </section>
+  }
 </div>

@@ -187,6 +187,11 @@ export interface Settings {
    * the CFP is announced.
    */
   cfpCloses?: string;
+  /**
+   * The day the home page starts showing directions and other venue details, YYYY-MM-DD. The Monday
+   * of the event's week while unset (see venueDetailsDate).
+   */
+  venueDetailsFrom?: string;
   /** The attendee survey, linked on the home page on the day of the event. */
   surveyLink?: string;
 }

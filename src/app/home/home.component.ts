@@ -13,6 +13,7 @@ import { OurMeta } from '../our-meta.service';
 import { cfpCountdown, cfpState } from '../shared/cfp-deadline';
 import { dayOf } from '../shared/day-of';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
+import { showsVenueDetails } from '../shared/venue-details';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 import { VenueComponent } from './venue.component';
 import { DataService } from '../shared/data.service';
@@ -97,6 +98,7 @@ export class HomeComponent {
   cfpCountdown = cfpCountdown();
   cfp = cfpState();
   dayOf = dayOf();
+  showsVenueDetails = showsVenueDetails();
   ticketsOnSale = ticketsOnSale();
   volunteerSignUpsOpen = volunteerSignUpsOpen();
   slugify = slugify;

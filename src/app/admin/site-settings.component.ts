@@ -11,10 +11,11 @@ import { environment } from '../../environments/environment';
 import { eventDate, eventDateAnnounced, eventDateDisplay } from '../shared/event-date';
 import { cfpState } from '../shared/cfp-deadline';
 import { ticketsOnSale } from '../shared/tickets-on-sale';
+import { showsVenueDetails, venueDetailsDate } from '../shared/venue-details';
 import { volunteerSignUpsOpen } from '../shared/volunteer-sign-ups-open';
 
 /** Settings saved as text: dates (YYYY-MM-DD) and links. */
-type TextSetting = 'eventDate' | 'cfpOpens' | 'cfpCloses' | 'surveyLink';
+type TextSetting = 'eventDate' | 'cfpOpens' | 'cfpCloses' | 'venueDetailsFrom' | 'surveyLink';
 
 /** The longest link the database rules accept. */
 const MAX_LINK_LENGTH = 2048;
@@ -27,7 +28,7 @@ const isLink = (value: string) =>
  * The site-wide settings admins change without a deploy: the event date, the preview banner, the call
  * for speakers, volunteer sign-ups, announcing the schedule, taking down
  * the Sponsor link for the day of the event, ticket sales, the travel time between back-to-back
- * talks, and the attendee survey. Also where non-admins land, to be told they aren't one yet.
+ * talks, when directions show, and the attendee survey. Also where non-admins land, to be told they aren't one yet.
  */
 @Component({
   template: `
@@ -349,6 +350,41 @@ const isLink = (value: string) =>
         </mat-form-field>
       </section>
 
+      <section class="card setting" aria-labelledby="venue-heading">
+        <div>
+          <h3 id="venue-heading">Directions and venue details</h3>
+          @if (showsVenueDetails()) {
+            <p>
+              <strong>Showing since {{ venueDetailsDate() | date: 'EEEE, MMMM d' }}.</strong> The
+              home page has the map, parking, and how to find the rooms.
+            </p>
+          } @else {
+            <p>
+              <strong>Hidden until {{ venueDetailsDate() | date: 'EEEE, MMMM d' }}.</strong> Then
+              the home page adds the map, parking, and how to find the rooms.
+            </p>
+          }
+          <p class="muted">
+            @if (ds.settings().venueDetailsFrom) {
+              Clear the date to go back to the Monday of the event's week.
+            } @else {
+              That's the Monday of the event's week. Pick a date to show them sooner or later.
+            }
+            The venue's name, with a link to its map, is at the top of the home page either way.
+          </p>
+        </div>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Show from</mat-label>
+          <input
+            matInput
+            type="date"
+            [max]="eventDate()"
+            [value]="ds.settings().venueDetailsFrom ?? ''"
+            (change)="setText('venueDetailsFrom', $event)"
+          />
+        </mat-form-field>
+      </section>
+
       <section class="card setting" aria-labelledby="survey-heading">
         <div>
           <h3 id="survey-heading">Attendee survey</h3>
@@ -417,6 +453,8 @@ export class SiteSettingsComponent {
   ds = inject(DataService);
   ticketsOnSale = ticketsOnSale();
   volunteerSignUpsOpen = volunteerSignUpsOpen();
+  showsVenueDetails = showsVenueDetails();
+  venueDetailsDate = computed(() => venueDetailsDate(this.ds.settings()));
   readonly year = environment.year;
   readonly eventDate = eventDate;
   readonly eventDateAnnounced = eventDateAnnounced;
@@ -506,6 +544,11 @@ export class SiteSettingsComponent {
     // Typing a date can go outside the field's min and max, which only limit the picker.
     if (value && key === 'eventDate' && !value.startsWith(`${environment.year}-`)) {
       this.error.set(`The event date has to be in ${environment.year}.`);
+      restore();
+      return;
+    }
+    if (key === 'venueDetailsFrom' && value > eventDate()) {
+      this.error.set('Directions have to show by the event date, so attendees can find the venue.');
       restore();
       return;
     }

@@ -529,6 +529,9 @@ setting is saved it has its new-year default.
   submit sessions on the site (see [Managing the call for speakers](#managing-the-call-for-speakers)).
 - **Volunteer sign-ups** (`volunteerSignUpsOpen`): links the site to `/volunteer` (see
   [Managing volunteers](#managing-volunteers)). While it's off, the site says sign-ups are coming soon.
+- **Directions and venue details** (`venueDetailsFrom`): the day the home page starts showing the map, parking, and
+  how to find the rooms. Until it's set, that's the Monday of the event's week
+  (`src/app/shared/venue-details.ts`). The venue's name and map link are at the top of the page all year.
 - **Attendee survey** (`surveyLink`): linked from the home page's day-of details.
 
 The schedule, Sponsor link, ticket sales and travel time are covered below.
