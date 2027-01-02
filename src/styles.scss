@@ -792,10 +792,6 @@ button.button.warn {
   padding: 16px;
 }
 
-.speaker-card.unpublished {
-  border-style: dashed;
-}
-
 .speaker-card .thumb {
   flex: none;
   border: 1px solid var(--color-border-soft);
@@ -882,42 +878,6 @@ button.button.warn {
 }
 
 /* Admin-only extras on the card: an unpublished badge and an edit link pinned to the corner. */
-.speaker-badge {
-  align-self: flex-start;
-  margin-bottom: 2px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background-color: #ffd54f;
-  color: #3d2e00;
-  font-size: 11px;
-  font-weight: bold;
-  text-transform: uppercase;
-}
-
-.speaker-card:has(.speaker-edit) .speaker-content {
-  padding-right: 20px;
-}
-
-.speaker-edit {
-  position: absolute;
-  z-index: 1;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  padding: 4px;
-  border-radius: 4px;
-  opacity: 0.6;
-}
-
-.speaker-edit:hover {
-  opacity: 1;
-  background-color: var(--color-surface-strong);
-}
-
-.speaker-edit img {
-  width: 16px;
-  height: 16px;
-}
 
 /* Speakers page: a short header and a photo tile per speaker with their talks. */
 
@@ -972,9 +932,6 @@ button.button.warn {
 .speaker-tile:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-}
-.speaker-tile.unpublished {
-  border-style: dashed;
 }
 .tile-photo {
   position: relative;
@@ -1059,23 +1016,6 @@ button.button.warn {
 .tile-talks a {
   color: var(--color-heading);
 }
-.tile-edit {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  padding: 6px;
-  border-radius: 6px;
-  background: var(--color-bg);
-  opacity: 0.85;
-}
-.tile-edit:hover {
-  opacity: 1;
-}
-.tile-edit img {
-  width: 16px;
-  height: 16px;
-}
 @media (max-width: 600px) {
   .speakers-hero {
     margin-top: 24px;
@@ -1094,6 +1034,17 @@ button.button.warn {
     font-size: 13px;
   }
 }
+/* On an unpublished speaker's or session's page, which only admins can open. */
+.preview-note {
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background-color: #ffd54f;
+  color: #3d2e00;
+  font-weight: bold;
+  text-align: center;
+}
+
 .speakers-more {
   margin: 0 auto 48px;
   color: var(--color-text-muted);

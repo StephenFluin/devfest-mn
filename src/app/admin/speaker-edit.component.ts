@@ -28,7 +28,7 @@ import { blueskyHandle, mastodonAddress } from '../shared/speaker-links';
 import { CopyButtonComponent } from './copy-button.component';
 import { SpeakerChecklistComponent } from '../speaker-invite/speaker-checklist.component';
 import { speakerChecklist } from '../speaker-invite/speaker-checklist';
-import { SPEAKER_PLANNING_PATH } from './speaker-planning.component';
+import { afterDelete, editorReturn } from './editor-return';
 
 @Component({
   templateUrl: './speaker-edit.component.html',
@@ -111,12 +111,8 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
 
-  /** Where Back, Cancel, save and delete go: speaker planning if opened from there, else /speakers. */
-  readonly back =
-    (inject(Location).getState() as { returnTo?: string } | null)?.returnTo ===
-    SPEAKER_PLANNING_PATH
-      ? { path: SPEAKER_PLANNING_PATH, label: 'Back to speaker planning' }
-      : { path: '/speakers', label: 'Back to speakers' };
+  /** Where Back, Cancel, and save go: the page that opened this, or else the speaker list. */
+  readonly back = editorReturn(inject(Location).getState(), '/admin/speakers');
 
   /** The speaker's checklist, from what's saved, as the speaker sees it. */
   checklist = computed(() => {
@@ -354,7 +350,7 @@ export class SpeakerEditComponent implements UnsavedChangesForm {
     try {
       await this.ds.delete('speakers', speaker);
       this.finished = true;
-      await this.router.navigateByUrl(this.back.path);
+      await this.router.navigateByUrl(afterDelete(this.back, '/admin/speakers'));
     } catch (err) {
       console.error('Error deleting speaker', err);
       this.saveError.set(`Couldn't delete the speaker: ${err.message ?? err}`);

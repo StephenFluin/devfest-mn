@@ -15,11 +15,12 @@ import {
   titleDone,
 } from '../speaker-invite/speaker-checklist';
 import { SpeakerEditLinkComponent } from '../main/speaker-edit-link.component';
+import { slugify } from '../shared/slug';
+import { PublishStatusComponent } from './publish-status.component';
+import { PublishingService } from './publishing.service';
+import { SpeakerInviteFormComponent } from './speaker-invite-form.component';
 
-/** Where this page lives; editors opened from it come back here. */
-export const SPEAKER_PLANNING_PATH = '/admin/speakers';
-
-type Filter = 'all' | 'not-ready' | 'ready' | 'unpublished';
+type Filter = 'all' | 'not-ready' | 'ready' | 'unpublished' | 'published';
 
 /** The counts across the top, each also a filter: what most speakers are still missing. */
 type Need = 'photo' | 'bio' | 'links' | 'talk' | 'time';
@@ -56,21 +57,39 @@ function needOf(item: ChecklistItem): Need | undefined {
 
 /**
  * Every speaker, with what they still need to do on their speaker checklist and what organizers
- * still owe them, so we know who to nudge. Speakers are edited in the speaker editor, which comes
+ * still owe them, so we know who to nudge. Also where speakers are added, invited, and published.
+ * Speakers are edited in the speaker editor, which comes
  * back here.
  */
 @Component({
-  selector: 'app-speaker-planning',
+  selector: 'app-speakers-admin',
   template: `
     <div class="page-header">
       <div>
-        <h2>Speaker planning</h2>
+        <h2>Speakers</h2>
         <p class="muted">
           Every speaker, what's left on their checklist, and what we still owe them.
         </p>
       </div>
-      <a mat-flat-button routerLink="/speakers">Add or invite speakers</a>
+      <div class="actions">
+        <a mat-stroked-button routerLink="/admin/speakers/new/edit" [state]="returnTo"
+          >Add without inviting</a
+        >
+        <button
+          mat-flat-button
+          type="button"
+          [attr.aria-expanded]="inviting()"
+          (click)="inviting.set(!inviting())"
+        >
+          Invite speaker
+        </button>
+      </div>
     </div>
+
+    @if (inviting()) {
+      <app-speaker-invite-form (closed)="inviting.set(false); invites.reload()" />
+    }
+    <app-publish-status />
 
     <div class="tiles">
       <div class="tile">
@@ -164,6 +183,28 @@ function needOf(item: ChecklistItem): Need | undefined {
                 <span class="badge" [class.ok]="row.speaker.published">{{
                   row.speaker.published ? 'Published' : 'Unpublished'
                 }}</span>
+                <div class="row-actions">
+                  @if (!row.speaker.published && row.speaker.name) {
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="!!publishing.busy()"
+                      [attr.aria-label]="'Publish ' + row.speaker.name"
+                      (click)="publishing.publish('speakers', row.speaker)"
+                    >
+                      Publish
+                    </button>
+                  }
+                  <a
+                    mat-button
+                    [routerLink]="['/speakers', row.speaker.$key, slugify(row.speaker.name)]"
+                    [attr.aria-label]="
+                      (row.speaker.published ? 'View page of ' : 'Preview page of ') +
+                      (row.speaker.name || 'unnamed speaker')
+                    "
+                    >{{ row.speaker.published ? 'View page' : 'Preview' }}</a
+                  >
+                </div>
               </td>
               <td class="text">
                 @for (session of row.sessions; track session.$key) {
@@ -367,6 +408,9 @@ function needOf(item: ChecklistItem): Need | undefined {
       background: var(--mat-sys-surface-container-highest);
       color: var(--mat-sys-on-surface-variant);
     }
+    .row-actions {
+      margin-left: 34px;
+    }
     .talk .badge {
       margin: 0 0 0 6px;
     }
@@ -391,13 +435,25 @@ function needOf(item: ChecklistItem): Need | undefined {
       color: var(--mat-sys-on-surface-variant);
     }
   `,
-  imports: [DatePipe, MatButtonModule, RouterLink, SpeakerEditLinkComponent],
+  imports: [
+    DatePipe,
+    MatButtonModule,
+    PublishStatusComponent,
+    RouterLink,
+    SpeakerEditLinkComponent,
+    SpeakerInviteFormComponent,
+  ],
+  providers: [PublishingService],
 })
-export class SpeakerPlanningComponent {
+export class SpeakersAdminComponent {
   private ds = inject(DataService);
   private auth = inject(AuthService);
 
-  readonly returnTo = { returnTo: SPEAKER_PLANNING_PATH };
+  publishing = inject(PublishingService);
+  slugify = slugify;
+  inviting = signal(false);
+
+  readonly returnTo = { returnTo: '/admin/speakers' };
   readonly needs = NEEDS;
   readonly inviteLink = inviteLink;
   readonly filters: { value: Filter; label: string }[] = [
@@ -405,6 +461,7 @@ export class SpeakerPlanningComponent {
     { value: 'not-ready', label: 'Not ready' },
     { value: 'ready', label: 'Ready' },
     { value: 'unpublished', label: 'Unpublished' },
+    { value: 'published', label: 'Published' },
   ];
 
   filter = signal<Filter>('all');
@@ -518,6 +575,7 @@ export class SpeakerPlanningComponent {
       'not-ready': rows.length - ready,
       ready,
       unpublished: rows.filter((row) => !row.speaker.published).length,
+      published: rows.filter((row) => row.speaker.published).length,
     };
   });
 
@@ -529,7 +587,8 @@ export class SpeakerPlanningComponent {
         (filter === 'all' ||
           (filter === 'ready' && row.checklist.ready) ||
           (filter === 'not-ready' && !row.checklist.ready) ||
-          (filter === 'unpublished' && !row.speaker.published)) &&
+          (filter === 'unpublished' && !row.speaker.published) ||
+          (filter === 'published' && row.speaker.published)) &&
         terms.every((term) => row.haystack.includes(term)),
     );
   });

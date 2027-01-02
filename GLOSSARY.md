@@ -100,6 +100,6 @@ _Avoid_: Shift, session time
 A speaker's statement that they will be in the room for their talk's Time slot and will finish on time. It applies to the exact Time slot they saw, so moving the talk undoes it.
 _Avoid_: Acknowledgement, RSVP, sign-off
 
-**Speaker planning**:
-The Admins' view of every speaker and what each speaker, and the Admins, still have to do.
-_Avoid_: Speaker management, speaker admin
+**Speakers (admin)**:
+The Admins' list of every speaker, published or not, and what each speaker, and the Admins, still have to do. The public Speakers page shows only published speakers, to everyone.
+_Avoid_: Speaker planning, speaker management

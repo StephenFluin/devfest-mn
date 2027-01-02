@@ -1,35 +1,33 @@
 <section>
   <h1>Sessions</h1>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Title</th>
-        @if (showTimes()) {
-          <th scope="col">Room</th>
-          <th scope="col">Time</th>
-        }
-      </tr>
-    </thead>
-    <tbody>
-      @for (session of sessions(); track session.$key) {
+  @if (sessions().length) {
+    <table>
+      <thead>
         <tr>
-          <td>
-            <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
-              session.title
-            }}</a>
-            @if (!session.published) {
-              <span class="speaker-badge">Not published</span>
-            }
-            @if (auth.isAdmin()) {
-              <a [routerLink]="['/admin/sessions', session.$key, 'edit']">Edit</a>
-            }
-          </td>
-          @if (showTimes()) {
-            <td>{{ session.room }}</td>
-            <td>{{ session.startTime ? ds.customDateFormatter(session.startTime) : '' }}</td>
+          <th scope="col">Title</th>
+          @if (ds.showSchedule()) {
+            <th scope="col">Room</th>
+            <th scope="col">Time</th>
           }
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (session of sessions(); track session.$key) {
+          <tr>
+            <td>
+              <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
+                session.title
+              }}</a>
+            </td>
+            @if (ds.showSchedule()) {
+              <td>{{ session.room }}</td>
+              <td>{{ session.startTime ? ds.customDateFormatter(session.startTime) : '' }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (ds.schedule.loaded()) {
+    <p class="schedule-announcement">We haven't announced our sessions yet. Check back soon!</p>
+  }
 </section>

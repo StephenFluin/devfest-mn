@@ -1,96 +1,73 @@
 <section>
-  <div class="callout">Current Schedule</div>
-  <p class="schedule-announcement">
-    Schedule times and rooms will be updated often. <br />This page will be the most current and
-    accurate.
-  </p>
+  <div class="callout">Schedule</div>
+  @if (allSessions().startTimes.length) {
+    <p class="schedule-announcement">
+      Schedule times and rooms will be updated often. <br />This page will be the most current and
+      accurate.
+    </p>
 
-  <div class="schedule-toolbar">
-    <div class="view-switch" role="group" aria-label="Schedule view">
-      <button type="button" [attr.aria-pressed]="!showAgenda()" (click)="showAgenda.set(false)">
-        Full Schedule
-      </button>
-      <button type="button" [attr.aria-pressed]="showAgenda()" (click)="showAgenda.set(true)">
-        My Agenda
-      </button>
-    </div>
-    @if (!showAgenda()) {
-      <div class="schedule track-filter" role="group" aria-label="Filter by talk type">
-        @for (option of filterOptions(); track option.name) {
-          <button
-            type="button"
-            class="track-chip {{ option.name ?? 'any' }}"
-            [attr.aria-pressed]="selectedTrack() === option.name"
-            (click)="selectTrack(option.name)"
-          >
-            @if (option.name) {
-              <span class="track-dot" aria-hidden="true"></span>
-            }
-            {{ option.label }}
-            @if (option.count !== null) {
-              <span class="track-count"
-                >{{ option.count }}<span class="visually-hidden"> talks</span></span
-              >
-            }
-          </button>
-        }
+    <div class="schedule-toolbar">
+      <div class="view-switch" role="group" aria-label="Schedule view">
+        <button type="button" [attr.aria-pressed]="!showAgenda()" (click)="showAgenda.set(false)">
+          Full Schedule
+        </button>
+        <button type="button" [attr.aria-pressed]="showAgenda()" (click)="showAgenda.set(true)">
+          My Agenda
+        </button>
       </div>
-    }
-  </div>
-  <p class="visually-hidden" role="status" aria-atomic="true">
-    @if (!showAgenda() && selectedCount() !== null) {
-      {{ selectedCount() }} {{ selectedTrack() }}
-      {{ selectedCount() === 1 ? 'talk' : 'talks' }} highlighted
-    }
-  </p>
-  @if (showAgenda() && !agenda.keys().size) {
-    <p class="schedule-announcement">
-      Your agenda is empty. Open a session and choose <strong>Add to My Agenda</strong> to save it
-      here.
-    </p>
-  }
-  @if (!showAgenda() && selectedCount() === 0) {
-    <p class="schedule-announcement">
-      No {{ selectedTrack() }} talks are scheduled yet.
-      <button type="button" class="link-button" (click)="selectTrack(null)">Show all</button>
-    </p>
-  } @else {
-    <app-schedule-grid
-      [data]="data()"
-      [forceMobile]="showAgenda()"
-      [highlight]="showAgenda() ? null : selectedTrack()"
-    ></app-schedule-grid>
-  }
-  @if (authService.isAdmin()) {
-    <button mat-raised-button color="primary" (click)="addSession()">Add Session</button>
-    <section class="unpublished" aria-labelledby="unpublished-heading">
-      <h2 id="unpublished-heading">Not on the public schedule</h2>
-      <p class="muted">
-        Only admins see these. A session is on the public schedule once it's published and has a
-        time and a room.
-      </p>
-      <ul>
-        @for (session of offSchedule(); track session.$key) {
-          <li>
-            <span class="session">
-              <strong>{{ session.title || 'Untitled' }}</strong><br />
-              <span class="muted"
-                >{{ session.published ? 'Published' : 'Unpublished' }} ·
-                {{ speakerNames(session) || 'No speakers' }} · {{ slot(session) }}</span
-              >
-            </span>
-            <a mat-stroked-button [routerLink]="['/', 'admin', 'sessions', session.$key, 'edit']"
-              >Edit</a
+      @if (!showAgenda()) {
+        <div class="schedule track-filter" role="group" aria-label="Filter by talk type">
+          @for (option of filterOptions(); track option.name) {
+            <button
+              type="button"
+              class="track-chip {{ option.name ?? 'any' }}"
+              [attr.aria-pressed]="selectedTrack() === option.name"
+              (click)="selectTrack(option.name)"
             >
-            @if (!session.published) {
-              <button mat-stroked-button type="button" (click)="publish(session)">Publish</button>
-            }
-            <button mat-button type="button" (click)="delete(session)">Delete</button>
-          </li>
-        } @empty {
-          <li class="muted">Every session is on the public schedule.</li>
-        }
-      </ul>
-    </section>
+              @if (option.name) {
+                <span class="track-dot" aria-hidden="true"></span>
+              }
+              {{ option.label }}
+              @if (option.count !== null) {
+                <span class="track-count"
+                  >{{ option.count }}<span class="visually-hidden"> talks</span></span
+                >
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <p class="visually-hidden" role="status" aria-atomic="true">
+      @if (!showAgenda() && selectedCount() !== null) {
+        {{ selectedCount() }} {{ selectedTrack() }}
+        {{ selectedCount() === 1 ? 'talk' : 'talks' }} highlighted
+      }
+    </p>
+    @if (showAgenda() && !agenda.keys().size) {
+      <p class="schedule-announcement">
+        Your agenda is empty. Open a session and choose <strong>Add to My Agenda</strong> to save it
+        here.
+      </p>
+    }
+    @if (!showAgenda() && selectedCount() === 0) {
+      <p class="schedule-announcement">
+        No {{ selectedTrack() }} talks are scheduled yet.
+        <button type="button" class="link-button" (click)="selectTrack(null)">Show all</button>
+      </p>
+    } @else {
+      <app-schedule-grid
+        [data]="data()"
+        [forceMobile]="showAgenda()"
+        [highlight]="showAgenda() ? null : selectedTrack()"
+      ></app-schedule-grid>
+    }
+  } @else if (ds.schedule.loaded()) {
+    <p class="schedule-announcement">
+      The schedule isn't out yet. Check back soon!
+      @if (ds.publishedSpeakers().length) {
+        Meanwhile, <a routerLink="/speakers">meet the speakers</a>.
+      }
+    </p>
   }
 </section>

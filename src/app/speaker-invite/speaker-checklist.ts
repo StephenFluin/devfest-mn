@@ -4,7 +4,7 @@ import { placeholderSessionTitle } from './speaker-session-edit';
 
 /**
  * The speaker checklist: what a speaker still needs to provide for their profile and each of their
- * sessions. The speaker's own page, the admin speaker editor, Speaker planning and Session planning
+ * sessions. The speaker's own page, the admin speaker editor, and the admin's Speakers and Sessions pages
  * all use these rules, so a speaker and an organizer never disagree about what's missing. Items are
  * worked out from saved data only.
  */
