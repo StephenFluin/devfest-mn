@@ -586,8 +586,12 @@ export class DataService {
     return this.createSpeakerInvite(speaker.key, name, email);
   }
 
-  /** Gives a speaker their promo code. A failure doesn't lose the speaker; saving them again retries. */
+  /**
+   * Gives a speaker their promo code, once there's an Eventbrite event to make it on. A failure
+   * doesn't lose the speaker; saving them again retries.
+   */
   async ensureSpeakerPromoCode(speakerKey: string) {
+    if (!environment.eventbriteEventId) return;
     try {
       const before = this.stored('speakers', speakerKey);
       const promoCode = await createSpeakerPromoCode(await this.auth.idToken(), speakerKey);
