@@ -366,21 +366,16 @@ export class DataService {
   }
 
   /**
-   * Schedule columns: the event's rooms, then any other room a session in a single column has been
-   * given, so it still shows up. Sessions that span the schedule never add a column.
+   * Schedule columns for some sessions, in order: the event's rooms, then any other room a session
+   * in a single column has been given, so it still shows up. Sessions that span the schedule never
+   * add a column.
    */
-  private venueLayout = computed(() => {
+  scheduleRooms(sessions: Session[]): string[] {
     const rooms = this.rooms().map((room) => room.name);
-    const others = this.schedule()
+    const others = sessions
       .filter((session) => session.room && !spansSchedule(session))
-      .map((session) => session.room)
-      .filter((room) => !rooms.includes(room));
-    return { rooms: [...new Set([...rooms, ...others])], floors: {}, hasFloors: false };
-  });
-
-  /** Schedule columns, in order. */
-  getVenueLayout() {
-    return this.venueLayout();
+      .map((session) => session.room);
+    return [...new Set([...rooms, ...others])];
   }
 
   /**
@@ -464,6 +459,29 @@ export class DataService {
       () => {},
     );
     return Object.assign(write, { key: key ? undefined : id });
+  }
+
+  /** Gives sessions new times and rooms in one save, so a swap never half happens. */
+  async moveSessions(moves: { key: string; startTime: string | null; room: string | null }[]) {
+    const edits = moves.map(({ key, startTime, room }) => ({
+      key,
+      before: this.stored('schedule', key),
+      fields: { startTime, room },
+    }));
+    await update(
+      this.ref('schedule'),
+      Object.fromEntries(
+        edits.flatMap(({ key, fields }) =>
+          Object.entries({ ...fields, updatedAt: serverTimestamp() }).map(([field, value]) => [
+            `${key}/${field}`,
+            value,
+          ]),
+        ),
+      ),
+    );
+    for (const { key, before, fields } of edits) {
+      this.recordEdit('schedule', key, 'update', before, fields);
+    }
   }
 
   delete(path: 'schedule' | 'speakers', item): Promise<void> {
@@ -586,8 +604,12 @@ export class DataService {
     return this.createSpeakerInvite(speaker.key, name, email);
   }
 
-  /** Gives a speaker their promo code. A failure doesn't lose the speaker; saving them again retries. */
+  /**
+   * Gives a speaker their promo code, once there's an Eventbrite event to make it on. A failure
+   * doesn't lose the speaker; saving them again retries.
+   */
   async ensureSpeakerPromoCode(speakerKey: string) {
+    if (!environment.eventbriteEventId) return;
     try {
       const before = this.stored('speakers', speakerKey);
       const promoCode = await createSpeakerPromoCode(await this.auth.idToken(), speakerKey);

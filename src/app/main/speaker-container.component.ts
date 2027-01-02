@@ -6,8 +6,8 @@ import { speakerLinks } from '../shared/speaker-links';
 @Component({
   selector: 'app-speaker-container',
   template: `
-    @if (speaker() && (speaker().published || showEdit())) {
-      <div class="speaker-card" [class.unpublished]="!speaker().published">
+    @if (speaker()?.published) {
+      <div class="speaker-card">
         @if (speaker().imageUrl) {
           <img
             class="thumb"
@@ -20,9 +20,6 @@ import { speakerLinks } from '../shared/speaker-links';
           <div class="thumb thumb-initials" aria-hidden="true">{{ initials() }}</div>
         }
         <div class="speaker-content">
-          @if (!speaker().published && showEdit()) {
-            <span class="speaker-badge">Not published</span>
-          }
           <a
             class="speaker-name"
             [routerLink]="['/', 'speakers', speaker().$key, slugify(speaker().name)]"
@@ -41,14 +38,6 @@ import { speakerLinks } from '../shared/speaker-links';
             </ul>
           }
         </div>
-        @if (showEdit()) {
-          <a
-            class="speaker-edit"
-            [routerLink]="['/', 'admin', 'speakers', speaker().$key, 'edit']"
-            title="Edit speaker"
-            ><img src="/a/edit.svg" alt="Edit speaker"
-          /></a>
-        }
       </div>
     }
   `,
@@ -56,7 +45,6 @@ import { speakerLinks } from '../shared/speaker-links';
 })
 export class SpeakerContainerComponent {
   readonly speaker = input(undefined);
-  readonly showEdit = input(false);
   readonly initials = computed(() =>
     (this.speaker()?.name ?? '')
       .split(/\s+/)

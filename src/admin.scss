@@ -38,6 +38,11 @@ html {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-large);
 
+  /* The schedule board needs space for every room, and the available sessions beside them. */
+  &:has(app-schedule-admin) {
+    max-width: 1680px;
+  }
+
   /* The public site's element styles (blue buttons, big margins) don't belong here. */
   button:not([class*='mat-']) {
     margin: 0;

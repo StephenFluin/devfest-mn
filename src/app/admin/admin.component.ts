@@ -39,8 +39,9 @@ const NAV: { label: string; links: NavLink[] }[] = [
     label: 'Program',
     links: [
       { path: '/admin/proposals', label: 'Proposals', shown: cfpAnnounced },
-      { path: '/admin/sessions', label: 'Session planning' },
-      { path: '/admin/speakers', label: 'Speaker planning' },
+      { path: '/admin/speakers', label: 'Speakers' },
+      { path: '/admin/sessions', label: 'Sessions' },
+      { path: '/admin/schedule', label: 'Schedule', shown: hasSessions },
       { path: '/admin/edit-log', label: 'Edit log' },
     ],
   },
@@ -62,8 +63,8 @@ const NAV: { label: string; links: NavLink[] }[] = [
   {
     label: 'Public site',
     links: [
-      { path: '/schedule', label: 'Schedule', shown: hasSessions },
-      { path: '/speakers', label: 'Speakers' },
+      { path: '/schedule', label: 'View schedule', shown: hasSessions },
+      { path: '/speakers', label: 'View speakers' },
     ],
   },
 ];

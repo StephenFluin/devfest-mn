@@ -3,9 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { DataService, Session, spansSchedule } from '../shared/data.service';
 
-import { AuthService } from '../realtime-data/auth.service';
 import { AgendaService } from '../shared/agenda.service';
-import { MatButtonModule } from '@angular/material/button';
 import { ScheduleGridComponent } from './schedule-grid.component';
 import { OurMeta } from '../our-meta.service';
 import { conferenceEvent, scheduledSessionEvents } from '../shared/event-data';
@@ -15,11 +13,10 @@ import { countTalksInTrack, type Schedule } from './schedule-filter';
 @Component({
   templateUrl: './schedule.component.html',
   styleUrl: './schedule.component.css',
-  imports: [ScheduleGridComponent, MatButtonModule, RouterLink],
+  imports: [ScheduleGridComponent, RouterLink],
 })
 export class ScheduleComponent {
   ds = inject(DataService);
-  authService = inject(AuthService);
   agenda = inject(AgendaService);
   private meta = inject(OurMeta);
   router = inject(Router);
@@ -31,12 +28,12 @@ export class ScheduleComponent {
   readonly selectedTrack = signal<string | null>(
     this.trackFromUrl(this.route.snapshot.queryParamMap.get('track')),
   );
-  /** Admins also see unpublished sessions, so they can lay out the schedule before publishing. */
+  /** The same for everyone, admins included; they arrange it at /admin/schedule. */
   allSessions = computed(() =>
     this.buildGrid(
-      (this.authService.isAdmin() ? this.ds.schedule() : this.ds.publishedSchedule()).filter(
-        (session) => session.startTime,
-      ),
+      this.ds
+        .publishedSchedule()
+        .filter((session) => session.startTime && (session.room || spansSchedule(session))),
     ),
   );
   populatedAgenda = computed(() => this.filterToMyAgenda(this.allSessions(), this.agenda.keys()));
@@ -72,46 +69,6 @@ export class ScheduleComponent {
     return this.tracks.some(({ name }) => name === track) ? track : null;
   }
 
-  /**
-   * For admins: every session the public schedule doesn't show. That's unpublished ones, and
-   * published ones the grid has nowhere to put because they have no time or no room yet.
-   */
-  offSchedule = computed(() =>
-    this.authService.isAdmin()
-      ? this.ds.schedule().filter((session) => !session.published || !this.placed(session))
-      : [],
-  );
-
-  /** Whether the grid has a cell for the session: a time, and a room unless it spans every column. */
-  placed(session: Session) {
-    return !!session.startTime && (spansSchedule(session) || !!session.room);
-  }
-
-  speakerNames(session: Session) {
-    return Object.values(session.speakers ?? {})
-      .map((key) => this.ds.speaker(key)?.name ?? 'Unknown speaker')
-      .join(', ');
-  }
-
-  /** Where the session is, e.g. "10 AM, Room A", or what it's still missing. */
-  slot(session: Session) {
-    const when = session.startTime ? this.ds.customDateFormatter(session.startTime) : 'No time yet';
-    return session.room ? `${when}, ${session.room}` : `${when}, no room yet`;
-  }
-
-  publish(session: Session) {
-    this.ds
-      .save('schedule', { $key: session.$key, published: true })
-      .catch((err) => console.error('Error publishing session', err));
-  }
-
-  delete(session: Session) {
-    if (!confirm(`Delete "${session.title || 'this session'}"? This can't be undone.`)) return;
-    this.ds
-      .delete('schedule', session)
-      .catch((err) => console.error('Error deleting session', err));
-  }
-
   constructor() {
     // The conference with its scheduled sessions as sub-events.
     effect(() => {
@@ -138,6 +95,7 @@ export class ScheduleComponent {
    * Session data should look like data[time][room] = session;
    */
   buildGrid(list: Session[]): Schedule {
+    const rooms = this.ds.scheduleRooms(list);
     const data = {};
     for (const session of list) {
       const time = session.startTime;
@@ -163,7 +121,7 @@ export class ScheduleComponent {
         const slot = data[time];
         // Holes can only exist if there isn't an "all" session
         if (!slot.all) {
-          for (const room of this.ds.getVenueLayout().rooms) {
+          for (const room of rooms) {
             if (!slot[room]) {
               // Found a hole in this room, checking previous time slot
               const previous =
@@ -191,7 +149,7 @@ export class ScheduleComponent {
     return {
       startTimes: startTimes,
       gridData: data,
-      rooms: this.ds.getVenueLayout().rooms,
+      rooms,
     };
   }
 
@@ -232,7 +190,7 @@ export class ScheduleComponent {
 
     // We do this to maintain the original order of the rooms
     const returnRooms = [];
-    for (const room of this.ds.getVenueLayout().rooms) {
+    for (const room of allData.rooms) {
       if (rooms.indexOf(room) !== -1) {
         returnRooms.push(room);
       }
@@ -240,9 +198,5 @@ export class ScheduleComponent {
     result.gridData = resultSessions;
     result.rooms = returnRooms;
     return result;
-  }
-
-  addSession() {
-    this.router.navigate(['/', 'admin', 'sessions', 'new', 'edit']);
   }
 }

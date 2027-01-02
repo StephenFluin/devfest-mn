@@ -65,8 +65,8 @@ const isLink = (value: string) =>
             <p class="error">
               {{ count }} {{ count === 1 ? 'session is' : 'sessions are' }} still on another day.
               Changing the date doesn't move them, so set {{ count === 1 ? 'its' : 'their' }} start
-              {{ count === 1 ? 'time' : 'times' }} again in
-              <a routerLink="/admin/sessions">Session planning</a>.
+              {{ count === 1 ? 'time' : 'times' }} again in the
+              <a routerLink="/admin/schedule">schedule</a>.
             </p>
           }
           <p class="muted">
@@ -181,8 +181,8 @@ const isLink = (value: string) =>
             @if (unplaced(); as count) {
               {{ count }} of {{ ds.publishedSchedule().length }} published sessions
               {{ count === 1 ? 'has' : 'have' }} no time or room yet, so
-              {{ count === 1 ? "it isn't" : "they aren't" }} on the schedule.
-              <a routerLink="/admin/sessions">Session planning</a> lists what each needs.
+              {{ count === 1 ? "it isn't" : "they aren't" }} on the schedule. Place them on the
+              <a routerLink="/admin/schedule">schedule</a>.
             } @else {
               All {{ ds.publishedSchedule().length }} published sessions have a time and room.
             }

@@ -1,5 +1,8 @@
 @if (speaker(); as speaker) {
   <article class="speaker-profile">
+    @if (!speaker.published) {
+      <p class="preview-note">Not published. Only admins can see this page.</p>
+    }
     <a class="profile-back" routerLink="/speakers">← All speakers</a>
     <header class="profile-header">
       @if (speaker.imageUrl) {
@@ -16,7 +19,11 @@
         <h1>
           {{ speaker.name }}
           @if (auth.isAdmin()) {
-            <a class="profile-edit" [routerLink]="['/', 'admin', 'speakers', speaker.$key, 'edit']">
+            <a
+              class="profile-edit"
+              [routerLink]="['/', 'admin', 'speakers', speaker.$key, 'edit']"
+              [state]="{ returnTo: '/speakers/' + speaker.$key + '/' + slugify(speaker.name) }"
+            >
               <img src="/a/edit.svg" alt="Edit speaker" />
             </a>
           }

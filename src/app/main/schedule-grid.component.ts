@@ -10,25 +10,22 @@ import {
   input,
 } from '@angular/core';
 import { DataService } from '../shared/data.service';
-import { AuthService } from '../realtime-data/auth.service';
 import { GetSpeakerPipe } from '../shared/get-speaker.pipe';
 import { slugify } from '../shared/slug';
 import { currentSlot } from '../shared/current-slot';
-import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { JsonPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
+import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { TRACKS } from '../shared/tracks';
 import { AgendaService } from '../shared/agenda.service';
 
 @Component({
   selector: 'app-schedule-grid',
   templateUrl: 'schedule-grid.component.html',
-  imports: [RouterLink, MatButtonModule, JsonPipe, KeyValuePipe, GetSpeakerPipe, NgTemplateOutlet],
+  imports: [RouterLink, KeyValuePipe, GetSpeakerPipe, NgTemplateOutlet],
 })
 export class ScheduleGridComponent {
   slugify = slugify;
   ds = inject(DataService);
-  auth = inject(AuthService);
   private agenda = inject(AgendaService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private document = inject(DOCUMENT);

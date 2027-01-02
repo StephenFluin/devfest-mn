@@ -482,10 +482,12 @@ Speakers are added in the admin (`/admin/speakers/new/edit`) and only appear pub
    the admin.
 
 Sessions have the same **Published** checkbox (in the session editor). Unpublished sessions are left out of the
-schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`; admins still see them on
-`/schedule` and `/sessions`, marked **Not published**, so they can lay out the day before announcing it. A
-session an admin creates from an empty slot on the schedule starts published; an invited speaker's session starts
-unpublished. The database rules keep unpublished sessions and speakers to admins, and to anyone holding the speaker's
+schedule, session pages, speaker pages, share cards, calendar files, the sitemap and `llms.txt`. New sessions start
+unpublished.
+
+The public lists (`/speakers`, `/schedule` and `/sessions`) show admins exactly what visitors see; everything is
+managed in the admin, on **Speakers**, **Sessions** and **Schedule**. An admin can still open an unpublished
+speaker's or session's own page as a preview, marked **Not published**. The database rules keep unpublished sessions and speakers to admins, and to anyone holding the speaker's
 link.
 
 ### Markdown for AI assistants (llms.txt)
@@ -545,8 +547,23 @@ address. The rules are in `src/app/admin/page-stages.ts`:
   opens on it until the event, and otherwise on Site settings.
 - **Proposals**: once the call for speakers has a close date.
 - **Campaigns** and **UTM funnel**: while ticket sales are on.
-- **Rooms** and the public **Schedule** link: once there's a session, published or not.
+- **Rooms**, **Schedule** and the **View schedule** link: once there's a session, published or not.
 - **Feedback** and **Session scores**: from the event day on.
+
+### Arranging the schedule
+
+Admins lay out the day on **Schedule** (`/admin/schedule`), a grid of start times and rooms with the **Available
+sessions** (those without a time or room yet) at the side. Every change saves right away and has an **Undo**.
+
+- Drag a session into a slot, or back to Available sessions to take it off the schedule. Dropping it on another
+  talk swaps the two; if it came from Available sessions, the talk it replaces goes there.
+- On a phone or with a keyboard, use **Move** on the session, then choose the slot.
+- Add a start time below the grid. Empty start times are remembered in that browser only; once a session is in
+  one, every admin sees it. Rooms come from `/admin/rooms`.
+- A session shows a warning when it overlaps another in its room, its speaker is also in another talk then, a
+  session for everyone hides it, or it's on a different day from the event.
+
+Drafts can be placed too, and stay off the public schedule until they're published.
 
 ### Announcing the schedule
 
@@ -705,7 +722,7 @@ the app deploys. Follow the [sponsor admin installation note](docs/sponsor-admin
 
 ### Inviting speakers to edit their own profile
 
-On `/speakers`, admins can click **Invite Speaker** and enter a name and email. That creates an unpublished
+On the admin **Speakers** page (`/admin/speakers`), click **Invite speaker** and enter a name and email. That creates an unpublished
 speaker and emails them a private link, `https://devfest.mn/speaker-edit/<token>/edit`.
 The token is random (not the speaker's database key, which is public), and anyone with the link can edit that
 one speaker's name, bio, company, links, and photo, but can't publish, create, or delete speakers. The
@@ -774,7 +791,7 @@ the emulators.
 To revoke a link, delete its entry under `devfest<year>/speakerInvites` in the Realtime Database console;
 subsequent server saves are rejected right away.
 
-### The speaker checklist and Speaker planning
+### The speaker checklist and the admin Speakers page
 
 A speaker's link opens on their **speaker checklist**: how much is done, and a row per item that takes them
 to its field. The words are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind it are in
@@ -792,7 +809,7 @@ to its field. The words are defined in [GLOSSARY.md](GLOSSARY.md), and the decis
 Items count as done once they're saved. A speaker with every required item done is **ready**; being ready
 doesn't publish or unlock anything. On phones, a bar at the bottom saves everything that isn't saved yet.
 
-Organizers see every speaker's checklist on **Speaker planning** (`/admin/speakers`): counts of what's
+Organizers see every speaker's checklist on **Speakers** (`/admin/speakers`): counts of what's
 missing (click one to see those speakers), what each speaker still has to do, what we still owe them
 (publishing them, creating or emailing their speaker link), whether they've confirmed their time, and their
 speaker link to copy. The admin speaker editor shows the same checklist and has **Mark time confirmed** for a

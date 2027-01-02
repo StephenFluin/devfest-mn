@@ -8,66 +8,10 @@
     }
   </header>
 
-  @if (auth.isAdmin()) {
-    <app-speaker-management
-      [total]="speakers().length"
-      [published]="publishedCount()"
-      [visible]="visibleSpeakers().length"
-      [publication]="publication()"
-      [inviteOpen]="showInvite()"
-      (publicationChange)="publication.set($event)"
-      (addSpeaker)="addSpeaker()"
-      (toggleInvite)="showInvite.set(!showInvite())"
-    />
-    @if (showInvite()) {
-      <form id="invite-speaker-form" class="invite-form" (ngSubmit)="sendInvite()">
-        <p>
-          Creates an unpublished speaker and emails them a private link to edit their own profile.
-        </p>
-        <label
-          >Name
-          <input
-            #nameInput
-            name="name"
-            [ngModel]="inviteName()"
-            (ngModelChange)="setInviteField('name', $event, nameInput, emailInput)"
-            required
-        /></label>
-        <label
-          >Email
-          <input
-            #emailInput
-            name="email"
-            type="email"
-            [ngModel]="inviteEmail()"
-            (ngModelChange)="setInviteField('email', $event, nameInput, emailInput)"
-            required
-        /></label>
-        <button class="button" type="submit" [disabled]="sending()">Send Invite</button>
-        <button class="button secondary" type="button" (click)="showInvite.set(false)">
-          Cancel
-        </button>
-      </form>
-    }
-    @if (sent(); as sent) {
-      <p class="invite-sent">
-        @if (sent.error) {
-          Created {{ sent.name }}, but the email failed ({{ sent.error }}). Resend it from their
-          speaker editor, or send them the link yourself:
-        } @else {
-          Emailed {{ sent.name }} their edit link:
-        }
-        <a [href]="sent.link">{{ sent.link }}</a>
-        <button type="button" class="text-button" (click)="copySent(sent.link)">
-          {{ copiedSent() ? 'Copied' : 'Copy link' }}
-        </button>
-      </p>
-    }
-  }
   <ul class="speaker-grid">
-    @for (speaker of visibleSpeakers(); track speaker.$key) {
+    @for (speaker of speakers(); track speaker.$key) {
       @let link = ['/speakers', speaker.$key, slugify(speaker.name)];
-      <li class="speaker-tile" [class.unpublished]="!speaker.published">
+      <li class="speaker-tile">
         <a class="tile-photo" [routerLink]="link" tabindex="-1" aria-hidden="true">
           @if (speaker.imageUrl) {
             <img [src]="speaker.imageUrl" alt="" loading="lazy" />
@@ -76,11 +20,8 @@
           }
         </a>
         <div class="tile-body">
-          @if (!speaker.published) {
-            <span class="speaker-badge">Not published</span>
-          }
           <h2>
-            <a [routerLink]="link">{{ speaker.name || 'Unnamed speaker' }}</a>
+            <a [routerLink]="link">{{ speaker.name }}</a>
           </h2>
           @if (speaker.company) {
             <p class="tile-company">{{ speaker.company }}</p>
@@ -90,100 +31,26 @@
               @for (session of sessions; track session.$key) {
                 <li>
                   <a [routerLink]="['/schedule', session.$key, slugify(session.title)]">{{
-                    session.title || 'Untitled session'
+                    session.title
                   }}</a>
-                  @if (!session.published) {
-                    <span class="tile-unpublished">Unpublished</span>
-                  }
                 </li>
               }
             </ul>
           }
         </div>
-        @if (auth.isAdmin()) {
-          <a
-            class="tile-edit"
-            [routerLink]="['/admin/speakers', speaker.$key, 'edit']"
-            [attr.aria-label]="'Edit ' + (speaker.name || 'speaker')"
-            ><img src="/a/edit.svg" alt=""
-          /></a>
-        }
       </li>
-    } @empty {
-      @if (auth.isAdmin()) {
-        <li class="muted">No speakers match this filter.</li>
-      }
     }
   </ul>
-  @if (!ds.showSchedule() && !auth.isAdmin()) {
+  @if (!speakers().length) {
+    @if (ds.speakers.loaded()) {
+      <p class="speakers-more">
+        We haven't announced our speakers yet. Check back soon!
+        @if (cfp() === 'open') {
+          Want to be one? <a routerLink="/speaker-cfp">Submit a session</a>.
+        }
+      </p>
+    }
+  } @else if (!ds.showSchedule()) {
     <p class="speakers-more">More talks and the full schedule are coming soon.</p>
   }
-  @if (auth.isAdmin()) {
-    <div class="admin-actions">
-      <button type="button" class="button" (click)="addSpeaker()">Add Speaker</button>
-    </div>
-  }
 </section>
-
-<style>
-  /* Admin-only controls, styled with the site's own .button so public pages never need the
-     admin Material theme. */
-  .admin-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    justify-content: center;
-    margin: 0 0 24px;
-  }
-  .admin-actions .button,
-  .invite-form .button {
-    margin: 0;
-  }
-  .button.secondary {
-    background-color: transparent;
-    color: var(--color-heading);
-    box-shadow: inset 0 0 0 1px currentColor;
-  }
-  .button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .invite-form input {
-    margin-left: 6px;
-    padding: 6px 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-  }
-  .invite-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-    justify-content: center;
-    margin: 16px auto;
-    max-width: 760px;
-  }
-  .invite-form p {
-    flex-basis: 100%;
-    margin: 0;
-  }
-  .invite-sent {
-    word-break: break-all;
-  }
-  .text-button {
-    border: 0;
-    background: none;
-    color: var(--color-heading);
-    font: inherit;
-    cursor: pointer;
-    padding: 0;
-    text-align: left;
-    text-decoration: underline;
-  }
-  .muted {
-    color: var(--color-text-muted);
-  }
-</style>

@@ -7,10 +7,10 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { objectResource } from '../realtime-data/firebase';
 import { DataService, Session, Speaker } from '../shared/data.service';
 import { withOffset } from '../shared/event-data';
+import { slugify } from '../shared/slug';
 import { descriptionDone, titleDone } from '../speaker-invite/speaker-checklist';
-
-/** Where this page lives; editors opened from it come back here. */
-export const SESSION_PLANNING_PATH = '/admin/sessions';
+import { PublishStatusComponent } from './publish-status.component';
+import { PublishingService } from './publishing.service';
 
 type Filter = 'all' | 'unpublished' | 'published';
 
@@ -65,15 +65,19 @@ function todosFor(session: Session, speakers: SpeakerRow[]): string[] {
  * to publish. Sessions are edited in the session editor, which comes back here.
  */
 @Component({
-  selector: 'app-session-planning',
+  selector: 'app-sessions-admin',
   template: `
     <div class="page-header">
       <div>
-        <h2>Session planning</h2>
-        <p class="muted">Sessions in progress, their speakers, and what each still needs.</p>
+        <h2>Sessions</h2>
+        <p class="muted">Every session, its speakers, and what each still needs.</p>
       </div>
-      <a mat-flat-button routerLink="/admin/sessions/new/edit" [state]="returnTo">New session</a>
+      <div class="actions">
+        <a mat-stroked-button routerLink="/admin/schedule">Arrange the schedule</a>
+        <a mat-flat-button routerLink="/admin/sessions/new/edit" [state]="returnTo">New session</a>
+      </div>
     </div>
+    <app-publish-status />
 
     <div class="tiles">
       <div class="tile">
@@ -208,6 +212,26 @@ function todosFor(session: Session, speakers: SpeakerRow[]): string[] {
                   [attr.aria-label]="'Edit ' + (row.session.title || 'untitled session')"
                   >Edit</a
                 >
+                @if (!row.session.published && row.session.title) {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="!!publishing.busy()"
+                    [attr.aria-label]="'Publish ' + row.session.title"
+                    (click)="publishing.publish('schedule', row.session)"
+                  >
+                    Publish
+                  </button>
+                }
+                <a
+                  mat-button
+                  [routerLink]="['/schedule', row.session.$key, slugify(row.session.title)]"
+                  [attr.aria-label]="
+                    (row.session.published ? 'View page of ' : 'Preview page of ') +
+                    (row.session.title || 'untitled session')
+                  "
+                  >{{ row.session.published ? 'View page' : 'Preview' }}</a
+                >
               </td>
             </tr>
           } @empty {
@@ -333,17 +357,20 @@ function todosFor(session: Session, speakers: SpeakerRow[]): string[] {
       font-weight: 600;
     }
   `,
-  imports: [DatePipe, RouterLink, MatButtonModule, MatCheckboxModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatCheckboxModule, PublishStatusComponent],
+  providers: [PublishingService],
 })
-export class SessionPlanningComponent {
+export class SessionsAdminComponent {
   private ds = inject(DataService);
+  publishing = inject(PublishingService);
+  slugify = slugify;
 
   /** Admin-only internal notes, by session key. */
   private notes = objectResource<Record<string, string>>(() => this.ds.ref('adminNotes'), {
     initialValue: {},
   });
 
-  readonly returnTo = { returnTo: SESSION_PLANNING_PATH };
+  readonly returnTo = { returnTo: '/admin/sessions' };
 
   readonly filters: { value: Filter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -354,7 +381,7 @@ export class SessionPlanningComponent {
   /** Which sessions, by whether they're on the public site. */
   filter = signal<Filter>('all');
   /** Only sessions with something on their to-do list; applies on top of the status filter. */
-  needsWork = signal(true);
+  needsWork = signal(false);
   search = signal('');
 
   /** Older sessions saved their length as text ("2"). */

@@ -28,7 +28,7 @@ import {
   UnsavedChangesForm,
   warnOnPageUnload,
 } from '../shared/unsaved-changes';
-import { SESSION_PLANNING_PATH } from './session-planning.component';
+import { afterDelete, editorReturn } from './editor-return';
 import { MAX_SLIDES_URL, SLIDE_FILE_TYPES, slidesFileType, slidesUrl } from '../shared/slides';
 import { uniquePhotoName } from './sffb/photo-upload';
 import { eventDate, eventDateDisplay } from '../shared/event-date';
@@ -111,12 +111,8 @@ export class SessionEditComponent implements UnsavedChangesForm {
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
 
-  /** Where Back, Cancel, save and delete go: session planning if opened from there, else the schedule. */
-  readonly back =
-    (inject(Location).getState() as { returnTo?: string } | null)?.returnTo ===
-    SESSION_PLANNING_PATH
-      ? { path: SESSION_PLANNING_PATH, label: 'Back to session planning' }
-      : { path: '/schedule', label: 'Back to schedule' };
+  /** Where Back, Cancel, and save go: the page that opened this, or else the session list. */
+  readonly back = editorReturn(inject(Location).getState(), '/admin/sessions');
 
   /** Kept at adminNotes/<session> rather than on the public session, so only admins can read it. */
   private adminNotes = objectResource<string>(
@@ -330,7 +326,7 @@ export class SessionEditComponent implements UnsavedChangesForm {
         set(this.ds.ref(`adminNotes/${session.$key}`), null),
       ]);
       this.finished = true;
-      await this.router.navigateByUrl(this.back.path);
+      await this.router.navigateByUrl(afterDelete(this.back, '/admin/sessions'));
     } catch (err) {
       console.error('Error deleting session', err);
       this.saveError.set(`Couldn't delete the session: ${err.message ?? err}`);

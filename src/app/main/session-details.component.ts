@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 
+import { slugify } from '../shared/slug';
 import { DataService, Session } from '../shared/data.service';
 import { AuthService } from '../realtime-data/auth.service';
 import { GetSpeakerPipe } from '../shared/get-speaker.pipe';
@@ -208,6 +209,7 @@ import { tickingClock } from '../shared/server-clock';
 })
 export class SessionDetailsComponent {
   ds = inject(DataService);
+  slugify = slugify;
   auth = inject(AuthService);
 
   readonly session = input<Session>(undefined);

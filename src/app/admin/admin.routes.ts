@@ -42,13 +42,18 @@ export const AdminRoutes: Routes = [
               {
                 path: 'sessions',
                 loadComponent: () =>
-                  import('./session-planning.component').then((m) => m.SessionPlanningComponent),
+                  import('./sessions-admin.component').then((m) => m.SessionsAdminComponent),
               },
               {
                 path: 'speakers',
                 pathMatch: 'full',
                 loadComponent: () =>
-                  import('./speaker-planning.component').then((m) => m.SpeakerPlanningComponent),
+                  import('./speakers-admin.component').then((m) => m.SpeakersAdminComponent),
+              },
+              {
+                path: 'schedule',
+                loadComponent: () =>
+                  import('./schedule-admin.component').then((m) => m.ScheduleAdminComponent),
               },
               {
                 path: 'proposals',

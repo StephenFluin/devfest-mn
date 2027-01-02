@@ -1,0 +1,221 @@
+/* Floats over the bottom of the page, so the board doesn't shift under the pointer after a drop. */
+.messages {
+  position: fixed;
+  z-index: 10;
+  bottom: 16px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+.messages .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  padding: 4px 8px 4px 16px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: start;
+}
+table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+th {
+  padding: 10px 8px;
+  background: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+}
+thead th:first-child {
+  width: 84px;
+}
+tbody th {
+  position: relative;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.slot {
+  height: 76px;
+  padding: 6px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  text-align: left;
+  vertical-align: top;
+}
+.slot.cdk-drop-list-dragging,
+.list.cdk-drop-list-dragging {
+  background: var(--mat-sys-secondary-container);
+}
+.add,
+.place,
+.remove,
+.move {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.add {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  text-decoration: none !important;
+  opacity: 0.55;
+}
+.add:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.place {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px dashed var(--mat-sys-primary);
+  border-radius: 8px !important;
+  color: var(--mat-sys-primary);
+}
+.remove {
+  padding: 2px 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.continuing {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.add-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+input {
+  padding: 8px 12px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+.available {
+  position: sticky;
+  top: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  /* Tall even when nearly empty, so it's easy to drop things back on. */
+  min-height: min(560px, calc(100vh - 120px));
+  max-height: calc(100vh - 120px);
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+}
+.available input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.list {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+}
+.count {
+  color: var(--mat-sys-on-surface-variant);
+}
+.session-card {
+  --track: var(--mat-sys-outline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-left: 4px solid var(--track);
+  border-radius: 8px;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-small);
+  overflow-wrap: anywhere;
+  cursor: grab;
+}
+.session-card.draft {
+  border-style: dashed;
+  border-left-style: solid;
+}
+.session-card.picked {
+  outline: 2px solid var(--mat-sys-primary);
+}
+/* The colors the public schedule uses (styles.scss). */
+.track-Agents {
+  --track: #6d4ad1;
+}
+.track-Engineering {
+  --track: #1967d2;
+}
+.track-People {
+  --track: #188038;
+}
+.track-Business {
+  --track: #b06000;
+}
+.track-Keynote {
+  --track: #f39c12;
+}
+.title {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.names,
+.meta {
+  color: var(--mat-sys-on-surface-variant);
+}
+.problem {
+  color: var(--mat-sys-error);
+}
+.badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-highest);
+}
+.move {
+  float: right;
+  padding: 2px 6px;
+  color: var(--mat-sys-primary);
+  font: inherit;
+}
+.cdk-drag-preview {
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .available {
+    position: static;
+    order: -1;
+    min-height: 0;
+    max-height: 300px;
+  }
+}
+@media print {
+  .layout {
+    display: block;
+  }
+  .available,
+  .add,
+  .add-time {
+    display: none;
+  }
+}

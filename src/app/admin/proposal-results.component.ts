@@ -207,11 +207,16 @@ const ACTIONS: { outcome: Outcome; label: string; done: string }[] = [
               <span role="status">Saving…</span>
             }
             @if (session(row); as session) {
-              <a mat-button [routerLink]="['/admin/sessions', session, 'edit']">Open session</a>
+              <a mat-button [routerLink]="['/admin/sessions', session, 'edit']" [state]="returnTo"
+                >Open session</a
+              >
             }
             @if (row.decision?.decision === 'accepted') {
               @for (speaker of speakers(row); track speaker.$key) {
-                <a mat-button [routerLink]="['/admin/speakers', speaker.$key, 'edit']"
+                <a
+                  mat-button
+                  [routerLink]="['/admin/speakers', speaker.$key, 'edit']"
+                  [state]="returnTo"
                   >Open {{ speaker.name }}</a
                 >
               }
@@ -289,6 +294,7 @@ const ACTIONS: { outcome: Outcome; label: string; done: string }[] = [
   providers: [ProposalData],
 })
 export class ProposalResultsComponent {
+  readonly returnTo = { returnTo: '/admin/proposals/results' };
   private ds = inject(DataService);
   private auth = inject(AuthService);
   data = inject(ProposalData);
